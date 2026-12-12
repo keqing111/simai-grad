@@ -108,7 +108,7 @@ def score(state,path,size,policy,left):
             shared=len(lookup[e])*size if method=='count' else sum(min(size,left[i]) for i in lookup[e])
             return 8*(size+shared)/rate[e]
         return max(map(load,selected)),0.
-    if method not in ('social','self','repeat'):
+    if method not in ('social','self','repeat','fair'):
         raise ValueError('unsupported policy')
     impacts=defaultdict(float)
     times=[]
@@ -121,6 +121,8 @@ def score(state,path,size,policy,left):
             repeated+=delay
             t+=delay
         times.append(t)
+    if method=='fair':
+        return max(times),size*sum(delay/state.size[i] for i,delay in impacts.items())
     return max(times),0. if method=='self' else repeated if method=='repeat' else sum(impacts.values())
 
 
@@ -165,7 +167,7 @@ def replay(work,rows,topo,policy,decision_hook=None):
         data['unavoidable_fixed']+=busy
         data['unavoidable_any']+=all(blocked(x) for x,_,_ in candidates)
         data['avoidable_fixed']+=occupied and not blocked(d)
-        if policy=='rack+social':
+        if policy in ('rack+social','rack+fair'):
             def order(op):
                 r=op[0]//topo.per_leaf
                 return len(members['R',op[0]]),sum(len(members['D',r,j]) for j in range(topo.spines))

@@ -8,6 +8,7 @@ TITLES={
  'primary':'主实验 · 64 端点','unscaled64':'原尺寸 · 64 端点','unscaled16':'原尺寸 · 16 端点',
  'largefull':'原尺寸 · 1,024 端点','paper':'ARK 论文条件复现','scale':'规模 · 16 至 1,024','scale2k':'扩展拓扑 · 2,048',
  'match16':'配对缩放 · 16 端点','match64':'配对缩放 · 64 端点','match1024':'配对缩放 · 1,024 端点',
+ 'fair':'短流检验 · 相对延迟',
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
  'timestamp':'公开轨迹 · 到达形状','mixedcache':'公开轨迹 · 前缀与排队',
@@ -50,6 +51,7 @@ def describe(tag,i,r):
     if tag=='timing':note+='三项时间依次为决策至网卡、完成反馈和单控制器服务时间。'
     if tag=='natural':note+='配对单位为不同时间窗口及端点种子。'
     if tag.startswith('match'):note+='与对应原尺寸组逐条配对，字节数和到达时刻同除 128。'
+    if tag=='fair':note+='事后假设，使用新种子。fair 将已有流延迟按新旧请求原始大小之比加权。'
     if tag=='neighbors':note+='事后对照。后缀 _ack 允许调度器直接读取发送端确认进度。其余算法只用接纳与完成事件。'
     if tag=='timestamp':note+='到达间隔经过统一缩放，目标负载 0.65。'
     if tag=='mixedcache':note+='不同选择的实际传输量可变。额外代价来自假设的排队和首步时间。'

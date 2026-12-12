@@ -13,6 +13,7 @@ mode=cli.add_mutually_exclusive_group()
 mode.add_argument('--mixed',action='store_true')
 mode.add_argument('--comparison',action='store_true')
 mode.add_argument('--step',action='store_true')
+mode.add_argument('--fair',action='store_true')
 opt=cli.parse_args()
 variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
@@ -32,7 +33,24 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.step:
+if opt.fair:
+    # Divide ideal holding costs by original payload. The new flow's size is
+    # common to all candidates, so multiply every term by it to keep ns units.
+    routing='bool slowdown_cost=false;\n'+routing
+    hook='    check(receiver=="first" ||'
+    routing=once(routing,hook,'''    if(policy=="fair") {
+        check(!service && !lag && !latency,"slowdown check uses ideal control");
+        slowdown_cost=true;
+        policy="social";
+    }
+'''+hook)
+    hook='    pick_port(f,choose(f));'
+    routing=once(routing,hook,'''    if(slowdown_cost) for(const auto& d:f.options)
+        check(d.size==f.size && !d.penalty,"requires equal payload and no compute penalty");
+'''+hook)
+    routing=once(routing,'v.others+=flows[i].impact;',
+                 'v.others+=flows[i].impact*(slowdown_cost?double(d.size)/flows[i].size:1.);')
+elif opt.step:
     # Match two complete histories and change only the last admission rule.
     # Neither of the base methods has an ARK reservation owner to release.
     routing='bool change_last=false;\n'+routing

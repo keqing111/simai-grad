@@ -88,6 +88,10 @@ neighbors=group(plan['primary'].specs,plan['primary'].seeds,
                 'rescap joint+social bwrh bwrhf joint+bwrh joint+bwrhf '
                 'rescap_ack joint+social_ack bwrh_ack bwrhf_ack joint+bwrh_ack joint+bwrhf_ack')
 
+# The primary data motivated a separate, held-out test of a relative delay cost.
+fair=group([sweep,replace(sweep,load=.90)],series(5401,10),
+           'count rescap social fair rack+social rack+fair joint+social joint+fair')
+
 
 def check_limits(g,workers,bytes_used):
     # Allow 4 KiB per request + 128 KiB metadata per cell, well above observed traces.
