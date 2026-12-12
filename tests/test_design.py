@@ -46,3 +46,17 @@ def test_large_full_payload_stress_has_no_time_or_byte_rescaling():
     assert [f.size for f in sample]==[f.size for f in ark_traffic(extra.seeds[0],1)]
     assert max(f.size for f in sample)>4*1024**3
     assert {'ark_rand','rescap','rack+social','joint+social'}<=set(extra.policies)
+
+def test_clean_factorial_uses_fresh_random_streams_and_matched_scores():
+    from src.design import plan
+    from src.explorer import describe,TITLES
+    from dataclasses import asdict
+    from src.evaluate import groups
+    g=plan['factorial']
+    assert [s.choices for s in g.specs]==[1,4]
+    assert all(s.n==1024 and s.scale==128 and s.load==.65 for s in g.specs)
+    assert set(g.policies)=={ep+'+'+p for ep in ['joint','rack'] for p in ['self','social','socialcap']}
+    assert g.seeds==tuple(range(5501,5513)) and g.audit
+    assert all(set(g.seeds).isdisjoint(x.seeds) for t,x in groups.items() if t!='factorial')
+    assert 'factorial' in TITLES
+    assert '4 个候选' in describe('factorial',1,asdict(g.specs[1]))[0]

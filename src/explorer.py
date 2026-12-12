@@ -9,6 +9,7 @@ TITLES={
  'largefull':'原尺寸 · 1,024 端点','paper':'ARK 论文条件复现','scale':'规模 · 16 至 1,024','scale2k':'扩展拓扑 · 2,048',
  'match16':'配对缩放 · 16 端点','match64':'配对缩放 · 64 端点','match1024':'配对缩放 · 1,024 端点',
  'fair':'短流检验 · 相对延迟',
+ 'factorial':'机制复验 · 四段资源评分',
  'release16':'ARK 释放规则 · 缩放','releasefull':'ARK 释放规则 · 原尺寸',
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
@@ -44,7 +45,7 @@ def describe(tag,i,r):
         name=f"{shape} · {r['cache_blocks']} 块 · "+('含假设计算代价' if r['penalty'] else '无计算代价')
     elif tag in ('scale','scale2k'):
         name=f"{int(r['hosts']):,} 端点 · {int(r['n']):,} 请求"
-    elif tag=='choices':
+    elif tag in ('choices','factorial'):
         name=f"{int(r['choices'])} 个候选接收端"
     else:name=shape+' · '+(f"{r['qps']:g} QPS" if r['qps'] else f"负载 {r['load']:.2f}")
     note=(f"{int(r['hosts']):,} 端点，每叶 {int(r['per_leaf'])} 个，{int(r['spines'])} 脊。"
@@ -54,6 +55,7 @@ def describe(tag,i,r):
     if tag.startswith('release'):note+='ark 由持有者释放，ark_literal 由任一完成释放，ark_live 按物理占用。原尺寸组复用相同种子的两个原始对照。'
     if tag.startswith('match'):note+='与对应原尺寸组逐条配对，字节数和到达时刻同除 128。'
     if tag=='fair':note+='事后假设，使用新种子。fair 将已有流延迟按新旧请求原始大小之比加权。'
+    if tag=='factorial':note+='各策略均按相同四段资源评分。self 只看自身，socialcap 不估计进度，social 同时估计进度并计入旧流影响。'
     if tag=='neighbors':note+='事后对照。后缀 _ack 允许调度器直接读取发送端确认进度。其余算法只用接纳与完成事件。'
     if tag=='timestamp':note+='到达间隔经过统一缩放，目标负载 0.65。'
     if tag=='mixedcache':note+='不同选择的实际传输量可变。额外代价来自假设的排队和首步时间。'

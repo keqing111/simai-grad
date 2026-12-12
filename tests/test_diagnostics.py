@@ -65,3 +65,18 @@ def test_independent_check_rejects_invalid_joint_decision(tmp_path):
     assert a[1]['dst']==12
     a[1].update(dst=9,down_n=1,estimate_ns=200000,external_ns=100000)
     with pytest.raises(ValueError,match='minimum'):replay(tmp_path,a,t,'joint+social')
+
+@pytest.mark.parametrize('policy',['rack+self','rack+socialcap','joint+socialcap'])
+def test_full_score_controls_are_replayed_before_acceptance(tmp_path,policy):
+    from src.diagnostics import replay
+    topo=Fabric(4,4,2)
+    f=[Flow(0,0,8,1250000),
+       Flow(40000,0,8,1250000,offers=(Offer(8,1250000),Offer(12,1250000)))]
+    a=simulate(tmp_path,topo,f,policy,audit=True)
+    result=replay(tmp_path,a,topo,policy)
+    assert result['n']==result['checked']==2
+    if policy.endswith('socialcap'):
+        assert a[1]['external_ns']==100000
+    if policy.startswith('rack+'):
+        wrong=simulate(tmp_path/'wrong',topo,[f[0],Flow(40000,0,8,1250000)],policy,audit=True)
+        with pytest.raises(ValueError,match='preliminary'):replay(tmp_path,wrong,topo,policy)

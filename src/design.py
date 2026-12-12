@@ -44,6 +44,9 @@ plan={
     'discover':group(dev,devseeds,dev_a),
     'refine':group(dev,devseeds,dev_b),
     'primary':group([core],series(3101,12),fixed+' '+flex),
+    # Held-out 2x3. Every score counts the same four resources, even for one candidate.
+    'factorial':group([replace(sweep,choices=k) for k in (1,4)],series(5501,12),
+                      'rack+self joint+self rack+socialcap joint+socialcap rack+social joint+social'),
     'load':group([replace(sweep,load=r) for r in (.10,.35,.50,.80,.95,1.10)],
                  series(3201,8),basic),
     'shape':group([replace(sweep,shape='hot',load=r) for r in (.25,.35,.45,.65)]+

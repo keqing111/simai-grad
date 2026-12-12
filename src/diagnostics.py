@@ -108,7 +108,7 @@ def score(state,path,size,policy,left):
             shared=len(lookup[e])*size if method=='count' else sum(min(size,left[i]) for i in lookup[e])
             return 8*(size+shared)/rate[e]
         return max(map(load,selected)),0.
-    if method not in ('social','self','repeat','fair'):
+    if method not in ('social','socialcap','self','repeat','fair'):
         raise ValueError('unsupported policy')
     impacts=defaultdict(float)
     times=[]
@@ -116,7 +116,8 @@ def score(state,path,size,policy,left):
     for e in path:
         t=8*size/rate[e]
         for i in lookup[e]:
-            delay=8*min(left[i],size)/rate[e]
+            rem=state.size[i] if method=='socialcap' else left[i]
+            delay=8*min(rem,size)/rate[e]
             impacts[i]=max(impacts[i],delay)
             repeated+=delay
             t+=delay
@@ -167,7 +168,7 @@ def replay(work,rows,topo,policy,decision_hook=None):
         data['unavoidable_fixed']+=busy
         data['unavoidable_any']+=all(blocked(x) for x,_,_ in candidates)
         data['avoidable_fixed']+=occupied and not blocked(d)
-        if policy in ('rack+social','rack+fair'):
+        if policy.startswith('rack+'):
             def order(op):
                 r=op[0]//topo.per_leaf
                 return len(members['R',op[0]]),sum(len(members['D',r,j]) for j in range(topo.spines))
@@ -195,10 +196,22 @@ def read(work):
         return sorted(({k:int(v) for k,v in r.items()} for r in csv.DictReader(f)),key=lambda r:r['id'])
 
 
-tags=['primary','unscaled16','unscaled64','largefull','neighbors']
+def factorial_check(df,g):
+    records=[]
+    for r in df.itertuples():
+        path=ROOT/'runs/factorial'/f'v{r.case}-s{r.seed}-{r.policy}'
+        info=replay(path,read(path),g.specs[r.case].fabric(),r.policy)
+        if info['checked']!=r.n:raise ValueError('unchecked decision')
+        records.append(dict(case=r.case,seed=r.seed,policy=r.policy,**info,sha=sha(path/'flows.csv')))
+    write_csv(ROOT/'results/decisions/factorial.csv',records)
+    print('factorial',len(records),'timelines',sum(r['checked'] for r in records),'minimum score checks')
+
+
+tags=['primary','unscaled16','unscaled64','largefull','neighbors','factorial']
 def analyze(tag):
     df=load(tag)
     g=groups[tag]
+    if tag=='factorial':return factorial_check(df,g)
     if len(g.specs)!=1:raise ValueError('single case only')
     spec=g.specs[0]
     assert spec.edge==spec.trunk==100 and not spec.slow and not spec.lag_ns
