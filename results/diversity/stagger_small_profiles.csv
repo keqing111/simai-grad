@@ -1,0 +1,2 @@
+algorithm,size,local_ns,remote_ns,n,bytes,mean_us,median_us,p95_us,p99_us,max_us,span_us,goodput_gbps,fallback_count,pfc_pause,input_sha,elapsed_s,jct_us,max_jct_us,wait_us,network_us,overlap,cross_bytes,observed_packets,qp,jct_ns_by_job
+rd,32768,5369,8831,144,4718592,6.521527777777777,5.369,8.829,8.833,8.833,517.414,72.95654157019331,0,0,3ede678ce66f8ff20062a5f2286341130fbfc1cfd3a3c2318bca19f2cb5e9a13,0.127,517.414,517.414,0.0,117.414,0.0,1572864,192,144,517414
