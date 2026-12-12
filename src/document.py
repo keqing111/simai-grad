@@ -1,0 +1,62 @@
+"""Shared book design for portable Markdown and print-ready Chinese PDF."""
+from __future__ import annotations
+import html
+import re
+from pathlib import Path
+from .lab import ROOT
+
+PUBLIC='https://github.com/keqing111/simai-grad/blob/research/simai-lab/'
+
+
+class Book:
+    def __init__(self,base=ROOT/'reports'):
+        self.base=Path(base).resolve()
+        self.pages=[]
+        self.plots=set()
+
+    def page(self,kicker,title,body,kind=''):
+        if not body.strip() or any(title==row[1] for row in self.pages):raise ValueError(title)
+        self.pages.append((kicker,title,body.strip(),kind))
+
+    def figure(self,name,svg,caption):
+        if name in self.plots or not re.fullmatch(r'[a-z0-9_-]+',name):raise ValueError(name)
+        self.plots.add(name)
+        p=self.base/'figures'/f'{name}.svg'
+        p.parent.mkdir(exist_ok=True,parents=True)
+        p.write_text(svg+'\n')
+        return f'![{caption}](figures/{name}.svg)\n\n*{caption}*'
+
+    def compose(self):
+        from markdown import markdown
+        document=[]
+        parts=[]
+        for no,(kicker,title,body,kind) in enumerate(self.pages,1):
+            document.append(f'## {no:02d}　{title}\n\n{body}')
+            content=markdown(body,extensions=['tables','fenced_code','sane_lists'])
+            content=content.replace('href="../','href="'+PUBLIC)
+            content=content.replace('<p><em>','<p class="caption"><em>')
+            content=content.replace('<p><img','<p class="graphic"><img')
+            section=f'<section class="{kind}" id="p{no}"><div class="kicker">{html.escape(kicker)}</div>'
+            parts.append(section+f'<h1>{html.escape(title)}</h1>'+content+'</section>')
+        md='# 面向分离式推理的跨机架 KV 缓存传输调度\n\n'+'\n\n---\n\n'.join(document)+'\n'
+        css=(ROOT/'tools/report.css').read_text().replace('__FONT__',(ROOT/'build/font').as_uri())
+        page='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
+        page+='<title>面向分离式推理的跨机架 KV 缓存传输调度</title><style>'+css+'</style></head>'
+        return md,page+'<body>'+''.join(parts)+'</body></html>'
+
+    def save(self,name='report',pdf=False,strict=True):
+        md,doc=self.compose()
+        self.base.mkdir(exist_ok=True,parents=True)
+        (self.base/f'{name}.md').write_text(md)
+        if not pdf:return
+        from weasyprint import HTML
+        for weight in ('Regular','Bold'):
+            if not (ROOT/'build/font'/f'NotoSansCJKsc-{weight}.otf').exists():
+                raise FileNotFoundError('Run python3 tools/fonts.py before generating the PDF')
+        pages=HTML(string=doc,base_url=self.base.as_uri()+'/').render()
+        markers=[next((a for a in p.anchors if a.startswith('p') and a[1:].isdigit()),'-')
+                 for p in pages.pages]
+        print('page starts',markers,flush=True)
+        if strict and (len(pages.pages)!=len(self.pages) or '-' in markers):
+            raise ValueError('page overflow, inspect PDF preview')
+        pages.write_pdf(self.base/f'{name}.pdf')

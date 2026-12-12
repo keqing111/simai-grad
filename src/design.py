@@ -69,6 +69,10 @@ plan={
     'unscaled16':group([replace(strong,hosts=16,qps=25,load=0)],
                        (20261212,*series(3901,5)),'ecmp ark count rescap rack+social joint+social',False),
     'unscaled64':group([strong],series(4001,6),basic,False),
+    # Secondary stress test. Chosen after the primary design to independently
+    # check byte scaling on the largest topology with the same leaf degree.
+    'largefull':group([replace(strong,hosts=1024)],series(5301,3),
+                      'ark_rand rescap rack+social joint+social',False),
 }
 
 

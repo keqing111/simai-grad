@@ -33,3 +33,16 @@ def test_reject_underbudget_and_overparallel_cases():
     with pytest.raises(ValueError):check_limits(plan['scale2k'],12,bytes_used=2*10**9)
     with pytest.raises(ValueError):check_limits(plan['scale'],3,bytes_used=19_999_998_999)
     check_limits(plan['primary'],12,bytes_used=3*10**9)
+
+
+def test_large_full_payload_stress_has_no_time_or_byte_rescaling():
+    from src.design import plan
+    from src.fabric import demands
+    from src.study import ark_traffic
+    extra=plan['largefull']
+    s,=extra.specs
+    assert s.hosts==1024 and s.n==1000 and s.scale==1 and s.choices==4
+    sample=demands(s,extra.seeds[0])
+    assert [f.size for f in sample]==[f.size for f in ark_traffic(extra.seeds[0],1)]
+    assert max(f.size for f in sample)>4*1024**3
+    assert {'ark_rand','rescap','rack+social','joint+social'}<=set(extra.policies)

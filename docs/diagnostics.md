@@ -35,3 +35,12 @@ python3 -m src.extras probe mixed
 ```
 
 补充入口依赖已构建的主入口。Ninja 的编译器和链接参数来自同一个构建目录。普通复现和确认性实验只需要 SimAIReplay。
+
+## 千端点原字节压力组
+
+在主组进行期间另设 largefull，验证大规模和原字节量能否同时成立。沿用 1,024 端点、128 叶、4 脊、每叶 8 端点的拓扑，目标负载 0.65。每次仍按论文规模注入 1,000 条独立请求，按每 token 131,072 字节计算，不缩放到达间隔和字节量。选用 5301 至 5303 三个新种子，对比 ark_rand、rescap、rack+social 和 joint+social。保持 QP 逐条核对，关闭逐包出口观察器。由于单位时间并发量随拓扑扩大而上升，这个固定请求数窗口包含明显的启动和排空效应。它检验原尺寸下方法的方向与可运行性，不能作为长时稳态基准。记录每次实际触达的源端和解码端数量。
+
+```bash
+python3 -m src.design largefull --workers 3
+python3 -m src.evaluate largefull --raw
+```

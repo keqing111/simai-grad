@@ -1,0 +1,49 @@
+@font-face{font-family:"Noto Sans CJK SC";src:url("__FONT__/NotoSansCJKsc-Regular.otf");font-weight:400}
+@font-face{font-family:"Noto Sans CJK SC";src:url("__FONT__/NotoSansCJKsc-Bold.otf");font-weight:700}
+@page{
+ size:A4;margin:20mm 17mm 18.5mm;
+ @top-left{content:"SIMAI  /  数据中心网络通信";font-family:"Noto Sans CJK SC";font-weight:700;font-size:8.5pt;color:#496574;letter-spacing:.6pt}
+ @top-right{content:"硕士毕业设计  ·  仿真研究";font-family:"Noto Sans CJK SC";font-size:8.5pt;color:#496574}
+ @bottom-left{content:"分离式推理的跨机架 KV 迁移";font-family:"Noto Sans CJK SC";font-size:8.5pt;color:#456371}
+ @bottom-right{content:counter(page,decimal-leading-zero) "   /   " counter(pages,decimal-leading-zero);font-family:"Noto Sans CJK SC";font-weight:700;font-size:8.5pt;color:#007269}
+}
+@page:first{@top-left{content:none}@top-right{content:none}}
+html{font-family:"Noto Sans CJK SC",sans-serif;color:#173548;font-size:10.4pt;line-height:1.72}
+body{margin:0}
+section{break-before:page;border-top:1.1pt solid #a8c9cc;padding-top:3.6mm}
+section:first-child{break-before:auto}
+.kicker{color:#007165;font-size:9.4pt;font-weight:700;letter-spacing:1.1pt}
+h1,h2,h3{font-weight:700;line-height:1.4;color:#102e42;break-after:avoid}
+h1{margin:1.2mm 0 4.1mm;font-size:19pt;letter-spacing:.2pt}
+h2,h3{margin:4.2mm 0 1.2mm;font-size:12.3pt}
+p{margin:0 0 2.6mm;orphans:2;widows:2}
+strong{font-weight:700;color:#102e42}
+a{color:#046862;text-decoration:underline;text-decoration-color:#8ec3bb;text-underline-offset:2px}
+code{font:9pt "DejaVu Sans Mono","Noto Sans CJK SC",monospace;white-space:nowrap}
+pre{background:#eff5f6;padding:3mm;margin:2mm 0 4mm;border-radius:1.3mm;line-height:1.6}
+pre code{font-size:8.6pt;white-space:pre-wrap}
+ul,ol{margin:1mm 0 3mm 5mm;padding-left:3mm}li{padding-left:1mm;margin-bottom:1.2mm}
+li::marker{color:#00766b;font-weight:700}
+blockquote{margin:3.5mm 0;padding:2.9mm 4mm;border-left:2.7pt solid #047e73;background:#ebf5f3;break-inside:avoid}
+blockquote p{margin:0;font-size:10.2pt;line-height:1.75}
+table{width:100%;border-collapse:collapse;margin:2.5mm 0 3mm;font-size:9.2pt;line-height:1.45;break-inside:avoid}
+td,th{padding:1.65mm 2mm;border-bottom:.6pt solid #d9e5e8;text-align:left}
+th{background:#16394c;color:white;font-weight:700;border-bottom:0}
+th strong{color:white}td strong{color:#006e65}
+tbody tr:nth-child(even){background:#f1f5f7}
+td code{font-size:8.6pt}
+.caption{margin:1mm 0 3.6mm;font-size:8.55pt;line-height:1.52;color:#4a6673}
+.caption em{font-style:normal}
+.graphic{margin:2.8mm 0 .6mm;line-height:1}
+img{width:100%;height:auto;display:block}
+.cover{padding-top:6mm;border-top:5pt solid #08786b}
+.cover h1{font-size:27.5pt;line-height:1.33;margin:4mm 0 7mm;max-width:154mm}
+.cover .kicker{font-size:11pt;letter-spacing:1.4pt}
+.cover h2{font-size:14pt;margin-top:6mm}
+.cover table{font-size:10pt}
+.cover th,.cover td{padding:2.5mm}
+.small table{font-size:8.7pt}.small th,.small td{padding:1.45mm 1.6mm}
+.dense{font-size:9.9pt;line-height:1.68}
+.dense table{font-size:8.6pt}
+.dense td,.dense th{padding:1.25mm 1.8mm}
+.dense h2{font-size:11.7pt;margin-top:3.3mm}

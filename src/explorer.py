@@ -6,7 +6,7 @@ from .evaluate import groups,load,ROOT
 
 TITLES={
  'primary':'主实验 · 64 端点','unscaled64':'原尺寸 · 64 端点','unscaled16':'原尺寸 · 16 端点',
- 'paper':'ARK 论文条件复现','scale':'规模 · 16 至 1,024','scale2k':'扩展拓扑 · 2,048',
+ 'largefull':'原尺寸 · 1,024 端点','paper':'ARK 论文条件复现','scale':'规模 · 16 至 1,024','scale2k':'扩展拓扑 · 2,048',
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
  'timestamp':'公开轨迹 · 到达形状','mixedcache':'公开轨迹 · 前缀与排队',
