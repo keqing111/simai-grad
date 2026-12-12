@@ -160,3 +160,43 @@ def fairness(book):
 
 > 请求级胜率描述分布。共享交换机的流有相关性，不能把这些请求数量当作独立样本数，也没有证明任意流都不会饥饿。[逐种子分层表](../results/distribution/primary.csv)
 """,'small')
+
+
+def change(g):
+    if abs(g)<.01:return '变化不足 0.01%'
+    return ('缩短 ' if g>0 else '延长 ')+percent(abs(g),2)
+
+
+def primary_brief(base=None):
+    from .document import Book
+    from .supplement import probe_page
+    b=Book(base) if base is not None else Book()
+    d=study('primary')
+    dist=table('distribution/primary')
+    fixed,flex=[by_size(dist,*pair) for pair in (CA,B)]
+    b.page('SimAI　/　固定条件下的主实验','跨机架 KV 传输的两项调度实验',f"""
+在同一批待传输的键值缓存请求上，先看决定路径的方式，再看接收端和路径是否应该一起选。以下结果只针对 64 个端点、100 Gbit/s、名义负载 0.65 和理想控制。每种策略运行 12 个独立种子，每次 1,536 个请求。字节量和间隔同时缩小到 1/128。具体设置见[实验协议](../docs/experiment_protocol.md)。
+
+### 哪部分对选题最有价值
+
+**一　固定接收端。** 按链路在途流的已知大小与估计进度选路。相对随机空闲预留，平均完成时间{change(gain(d,A))}。若两种方法都能看到具体链路上的竞争，改用计数作为对照，平均完成时间{change(gain(d,CA))}。精细估计的边际贡献应按后一项讨论。
+
+**二　允许四个接收端。** 把新流的预计瓶颈时间与它对已有流的预计延迟合并计价，一起搜索接收端和路径。同样的候选、同样的路径代价，联合选择相对先选端再选路，平均完成时间{change(gain(d,B))}。
+
+### 请求越短，结论越需要区分
+
+相对链路计数，固定端方法在长请求上{change(fixed['long']['gain'])}，短请求上却{change(fixed['short']['gain'])}。联合选择相对两阶段对照，在短请求上{change(flex['short']['gain'])}，长请求上{change(flex['long']['gain'])}。两组的可选动作不同，不能将两个百分比累加。
+
+> 网络流完成时间从待传输到最后确认。未包含模型计算和生成过程。本页的结论需要结合原字节量、其他负载、近邻算法与共享网络实验解释。
+
+[机制与公式](../docs/model.md) · [逐次核对表](../results/receipts/primary.csv) · [交互图表，下载后打开](../reports/explorer.html)
+""",'cover')
+    main_effects(b,d)
+    ablations(b,d)
+    fairness(b)
+    probe_page(b)
+    return b
+
+
+if __name__=='__main__':
+    primary_brief().save('primary')

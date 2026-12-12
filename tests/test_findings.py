@@ -41,3 +41,10 @@ def test_band_summary_reports_losses_using_flow_counts():
     assert q['hurt10']==pytest.approx(100*4/30)
     assert q['gain']==pytest.approx(0)
     assert q['slowdown']==pytest.approx(25.)
+
+
+def test_scale_and_direction_written_in_words():
+    from src.findings import change
+    assert change(-2.07)=='延长 2.07%'
+    assert change(4.112)=='缩短 4.11%'
+    assert change(-.00001)=='变化不足 0.01%'
