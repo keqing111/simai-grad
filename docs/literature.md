@@ -1,8 +1,8 @@
 # 文献地图与选题依据
 
-**截至 2026 年 12 月 12 日。** 共核读 37 份一手论文，涵盖系统、拓扑、训练调度、集合算法、网络选路、推理服务。前 36 份用于选题和主实验设计，最后一份用于短流补充实验。按能否用同一包级后端验证核心因果关系来选题。这里的“核读”指核对标题、核心机制、网络边界和与本课题相关的段落。对主线论文另外核对了伪代码、算例和评估条件。后附 [原文下载地址](../papers/sources.tsv) 与 [BibTeX](../papers/references.bib)。这是一项定向调研，不能作为穷尽性查新证明。
+**截至 2026 年 12 月 12 日。** 首轮核读 37 份文献，扩展实验新增 22 份，合计 59 条，涵盖系统、拓扑、训练调度、集合算法、网络选路、推理服务。前 36 份用于选题和主实验设计，第 37 份用于短流补充实验。新增文献和与实验的对应关系见[扩展实验](#扩展实验)。按能否用同一包级后端验证核心因果关系来选题。这里的“核读”指核对标题、核心机制、网络边界和与本课题相关的段落。对主线论文另外核对了伪代码、算例和评估条件。后附 [原文下载地址](../papers/sources.tsv) 与 [BibTeX](../papers/references.bib)。这是一项定向调研，不能作为穷尽性查新证明。
 
-## 为什么优先选跨机架 KV 传输
+## 首轮为什么优先选跨机架 KV 传输
 
 分离式推理将预填充和解码放到不同设备。预填充之后，键值缓存需要跨设备传输。发送者通常知道待传的有效字节数，服务调度器可以确定一小组可用的解码端。网络的可控量因此包括接收端和等价路径。二者共用同一套有向链路状态，正好对应两个相关研究问题。
 
@@ -80,3 +80,34 @@ ARK 的 [PDF 第 1 页](https://arxiv.org/pdf/2610.41160#page=1) 标注 ACM SIGC
 - 接收端可变本身就能获得收益。比较固定路径或 ECMP 不够，还应对照先按接收端在途数选择、再按相同链路代价选路，以及按目的机架总负载破平的版本。
 - 如果与简单流计数、同信息两阶段方案相比没有稳定优势，就把复杂估计作为负结果。若收益只在有热点时成立，应将负载边界写进题目和结论。
 - 数据来源包括网络论文和公开请求轨迹，缺少真实推理设备测量。论文应明示控制信息代价、时效、缓存可行性和分布式实现都可能影响部署结果。
+
+## 扩展实验
+
+第一轮的 37 条书目之外，本轮增补 22 份可下载原文。[书目](../papers/references.bib)和[原文表](../papers/sources.tsv)共有 59 个一一对应的引用键。表中区分复现的通信规则、经改写的对照和仅用于判断研究边界的论文。计数按可追溯的文献版本统计，同一团队的相近方案不能当作独立验证。
+
+### 叶脊降速与集合通信
+
+| 实验问题 | 论文依据 | 可检验的范围 |
+|---|---|---|
+| [递归折半加倍](hetero.md)如何安排通信 | [Rabenseifner 与 Adamidis，CUG 2004，§3.2](https://www.cug.org/5-publications/proceedings_attendee_lists/2004CD/S04_Proceedings/pages/Authors/Rabenseifner/Rabenseifner.pdf#page=3)和 [Thakur 等，IJHPCA 2005](https://doi.org/10.1177/1094342005051521) | 复现二次幂参与者的 ReduceScatter、AllGather 伙伴关系、依赖和通信量。不能用包级仿真时间核对 MPICH 的机器实测值。 |
+| [按拓扑重排伙伴](hetero_prior.md)应与谁比 | [Mirsadeghi 与 Afsahi，IPDPSW 2016，算法 2](https://www.queensu.ca/academia/afsahi/pprl/papers/IPDRM-2016.pdf#page=4)针对递归倍增 AllGather。[Kitor，硕士论文 2023，算法 4.2](https://queensu.scholaris.ca/server/api/core/bitstreams/0e07c19d-be4b-46e8-9338-48e2172c689c/content#page=85)直接处理 Rabenseifner AllReduce。 | 以 Kitor 的最近邻规则为直接对照，把处理核距离改成两叶之间各路径瓶颈速率之和的倒数。改变距离定义的影响需单独说明。 |
+| 能否动态避开拥塞 | [REACT，2026 年预印本](https://arxiv.org/pdf/2609.04417v1#page=7)根据流完成时间重排通信伙伴。[LetFlow，NSDI 2017](https://www.usenix.org/conference/nsdi17/technical-sessions/presentation/vanini)在流段之间重新选路。[McClure 等，2026 年预印本](https://arxiv.org/pdf/2608.01707v1#page=6)区分改变路径与改变通信计划。 | 这些工作用于界定范围。当前对照预先给定降速位置，每个 QP 的路径固定，不能衡量故障识别时延或交换机动态改道。 |
+| 多路径怎样分片 | [CTCCL，ICS 2025，§3](https://hpcrl.github.io/ICS2025-webpage/program/Proceedings_ICS25/ics25-33.pdf#page=6)建立 QP 与上联的映射并在故障后重新分配数据。 | 比较全部路径均分、只用快路径、按剩余容量分配。把仍能传输的慢路排除是额外假设。计数单位是本轮发起的 QP 传输。 |
+| [按轮选择分片](hetero_prior.md)有何先例 | [Jocksch 等，2020 年预印本，§4](https://arxiv.org/pdf/2006.13112v1#page=10)调整通信端口与基数。[PGMPITuneLib，HPC Asia 2018](https://doi.org/10.1145/3149457.3149461)用离线测量选择等价实现。 | 双叶样本给出各类机架对的时间和 QP 数。2% 的余量约束预计轮时长，仍需实测全网超限次数。MPI 端口与 RDMA 队列对没有直接换算关系。 |
+| [MCCL 公开实验](mccl_plan.md)能复核什么 | [AdapCC，ICDCS 2024](https://doi.org/10.1109/ICDCS60910.2024.00012)根据连接状态更新通信图。[MCCL，Proc. ACM Netw. 2026](https://doi.org/10.1145/3856969)把测量和计划更新结合。 | 作者公开的 E3 支持比较 AllGather 和 AllToAll 在故障前后使用的预生成计划。E4 模拟 128 个 GPU 上的一个流水段。公开计划无法测出在线求解与切换开销。 |
+
+### 多作业、汇聚、广播和专家分发
+
+| 本地实验 | 论文依据及采用范围 |
+|---|---|
+| [多作业错峰](stagger.md) | [Themis，ISCA 2022](https://doi.org/10.1145/3470496.3527382)以分块及调整维度顺序均衡多维互连负载。[Symphony，ICNP 2025](https://doi.org/10.1109/ICNP65844.2025.11192450)在运行时协调租户。本地比较预计等待下的维度次序、链路预约和算法选择，未实现这两个系统的调度器。 |
+| [多接收端汇聚](incast.md) | [Homa，SIGCOMM 2018，§3.5](https://people.csail.mit.edu/alizadeh/papers/homa-sigcomm18.pdf#page=6)启发接收端限并发。[Sincronia，SIGCOMM 2018，算法 1](https://www.cs.cornell.edu/~saksham/assets/pdf/sincronia.pdf#page=4)提供同步批次的 BSSI 排序。整条 QP 受 ACK 依赖约束，无法抢占，不能沿用原论文的近似保证。 |
+| [汇聚流错开发送](incast.md) | [ExpressPass，SIGCOMM 2017](https://doi.org/10.1145/3098822.3098840)在发送前分配逐包信用。[Canel 等，IMC 2024，第 6 页](https://www.cs.cmu.edu/~srini/papers/papers/2024-Canel-imc/2024-Canel-imc.pdf#page=6)讨论将突发流量分批。本地按整条流预排最早发送时刻，省略逐包信用与动态调速。 |
+| [权重广播](fanout.md) | [RDMC，DSN 2018，图 3 和 §4.4](https://research.cs.cornell.edu/Quicksilver/public_pdfs/RDMC.pdf#page=4)给出二项式流水转发规则。[λScale，预印本 v3，图 4](https://arxiv.org/pdf/2502.09922v3#page=5)和 [FaaScale，MLSys 2026，算法 1](https://proceedings.mlsys.org/paper_files/paper/2026/file/6e32c247076c2c0fb381e022c02d2c78-Paper-Conference.pdf#page=5)提供模型分发背景。两文按一组相关工作理解。实验只测单源分发片段，不涵盖多源并行、模型加载或首个 token 的延迟。 |
+| [MoE 跨机架分发](exchange.md) | [Ethereal，扩展版 v2，§3.2](https://arxiv.org/pdf/2407.00550v2#page=7)先均摊完整流，再拆剩余流。本地每对机架 8 条消息能在 4 条路径上整除，故只检验第一步。Ofan 的合成负载只覆盖一次分发，不能用于推断整体模型吞吐。 |
+
+### 版本核对
+
+- 预印本使用本次实际阅读版本的年份。λScale 于 2025 年首次发布，引文对应 [2026 年 3 月的 v3](https://arxiv.org/abs/2502.09922v3)。Ethereal 于 2024 年首次发布，引文对应 [2025 年 2 月的 v2](https://arxiv.org/abs/2407.00550v2)。
+- FaaScale 的[会议书目](https://proceedings.mlsys.org/paper_files/paper/2026/hash/6e32c247076c2c0fb381e022c02d2c78-Abstract-Conference.html)与[官方 BibTeX](https://proceedings.mlsys.org/paper_files/paper/786-/bibtex)列有 Zirui Wang，正式 PDF 首页未列该作者。本表按会议书目录入。
+- Kitor 的[学校永久链接](https://hdl.handle.net/1974/31584)可用于定位学位论文。若自动下载收到 HTML，可从学校页面下载原文并保存为 `papers/local/Kitor.pdf`。核对版本共 157 个 PDF 页面，图 4.1 在 PDF 第 84 页，算法 4.2 在第 85 页。

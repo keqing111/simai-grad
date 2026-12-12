@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>慢上联如何影响 AllReduce · SimAI 逐轮复验</title>
+<style>
+:root{--ink:#122f39;--soft:#526c74;--line:#d5e0df;--a:#3656a0;--b:#00766c;--dark:#11313e;--bad:#a73e20;--paper:#fff;--muted:#edf3f2}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f4;color:var(--ink);font:14px/1.55 "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,.wrap{max-width:1196px;margin:auto;padding:0 24px}
+header{color:white;background:#102f3b}
+header .wrap{display:flex;justify-content:space-between;align-items:center;padding-block:22px}
+.brand{font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#92dfcf;font-size:12px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(23px,3.6vw,32px);line-height:1.4;margin:4px 0}
+h2{font-size:17px;line-height:1.35}
+header p{font-size:13px;color:#d1e4e9}
+#scope{display:block;flex:none;font-size:12px;color:#c7ede7;border:1px solid #4e7779;background:#1a424d;padding:7px 13px;border-radius:6px}
+#scope.preview{color:#ffe8b7;background:#5e4a23;border-color:#ac8754}
+button,select{color:inherit;font:inherit;font-weight:600;max-width:100%;cursor:pointer;border:1px solid #b1c4c7;background:#fff;border-radius:7px;padding:7px 10px}
+button:hover,select:hover{border-color:var(--b);box-shadow:0 0 0 1px var(--b)}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ec9f39;outline-offset:2px;z-index:3}
+.controls,.cases,.line,.labels,.legend,.methods,.timing,.status,.callouts,.pair{display:flex;align-items:center;gap:10px}
+.cases{margin:15px 0 12px;flex-wrap:wrap}
+.cases span{font-size:12px;color:var(--soft);font-weight:700}
+.cases button{padding:6px 13px;border-radius:20px;font-size:13px;border:1px solid #c4d1d1}
+.cases button[aria-pressed=true]{background:#dcefeb;color:#005349;border-color:#7fb7b1}
+.controls{justify-content:space-between;gap:16px;flex-wrap:wrap;padding:11px 16px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
+.controls label,.labels,.methods{font-size:13px;font-weight:500;color:var(--soft);gap:7px}
+.controls select{margin-left:6px;color:var(--ink)}
+#amounts{display:flex;align-items:center;gap:3px;border:1px solid #cddadb;background:var(--muted);padding:2px;border-radius:8px}
+#amounts button{border-color:transparent;background:transparent;padding:4px 10px;min-width:38px;font-size:14px}
+#amounts [aria-pressed=true]{background:var(--dark);color:white}
+.methods button{font-size:13px}
+.methods #strong{color:#225357}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:16px;min-width:0}
+.callouts{justify-content:space-between;gap:10px 20px;margin:12px 2px;flex-wrap:wrap}
+.summary{display:flex;gap:15px;align-items:center}
+.summary strong{font-weight:700;font-size:19px}
+.summary small{display:block;font-size:12px;color:var(--soft)}
+#difference,#effect{font-weight:700}
+.gain{color:#006d5e}
+.loss{color:var(--bad)}
+#message{font-size:13px;max-width:555px;color:#294a56}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px}
+.side{--tone:var(--a);border-top:3px solid var(--tone);padding-top:12px}
+.side.b{--tone:var(--b)}
+.letter{display:inline-grid;place-items:center;border-radius:5px;width:25px;height:25px;color:#fff;flex:none;background:var(--tone);font-weight:700;font-size:14px}
+.line{justify-content:space-between;flex-wrap:wrap}
+.line label{flex:1;display:flex;align-items:center;gap:9px}
+.line select{font-size:15px;font-weight:700;color:var(--tone);min-width:0}
+.total{text-align:right;color:var(--soft);font-size:12px;white-space:nowrap}
+.total strong{font-size:21px;margin-left:7px;color:var(--ink)}
+.note{font-size:12px;color:var(--soft);margin:5px 0 9px;min-height:19px}
+.timing{display:grid;grid-template-columns:1.18fr 1fr .86fr;align-items:center;background:#f1f5f5;border-radius:8px;padding:8px 12px;gap:8px}
+dt,small,.muted{font-size:12px;color:var(--soft)}
+dd{margin-top:1px;font-size:14px;white-space:nowrap}
+.timing strong{font-size:19px;line-height:1.2}
+.racks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:11px 0 0}
+.rack{display:grid;place-items:center;border:1px solid transparent;border-radius:5px;position:relative;padding:3px 2px 4px;line-height:1.5;isolation:isolate}
+.rack span{font-size:12px;font-weight:600}
+.rack i{width:min(93%,32px);display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.rack i b{height:4px;border-radius:1px;background:#6a828742}
+.rack i .hit{background:currentColor}
+.rack[data-c="3"] i b,.rack[data-c="4"] i b{background:#ffffff4a}
+.rack[data-c="3"] i .hit,.rack[data-c="4"] i .hit{background:#fff}
+[data-c="0"]{background:#e6eeef;color:#3f6169}
+[data-c="1"]{background:#ffebbd;color:#6f4500}
+[data-c="2"]{background:#ffbd77;color:#622a08}
+[data-c="3"]{background:#b44f1d;color:white}
+[data-c="4"]{background:#852d19;color:white}
+[data-c="local"]{background:#f1f4f4;color:#7d9097}
+.rack.late:after{content:"";position:absolute;width:5px;height:5px;top:4px;right:4px;border-radius:50%;background:currentColor}
+.rack[aria-pressed=true]{outline:2px solid #142c37;outline-offset:1px}
+.rack:focus-visible{outline:3px solid #3071dd}
+.legend{justify-content:space-between;flex-wrap:wrap;gap:6px 18px;margin:10px 3px;font-size:12px;color:var(--soft)}
+.scale{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.scale b{border-radius:3px;min-width:23px;text-align:center;font-size:12px}
+.drill{background:#e5eeed;border-radius:9px;padding:11px 16px;font-size:13px}
+.drill .line{justify-content:start;gap:5px 15px}
+.drill strong{font-size:14px}
+.who{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:7px}
+.who div{padding:5px 4px;text-align:center;border:1px solid #d6e2e3;background:#fff;border-radius:6px}
+.who div.alert{border-color:#cc7746;background:#fff2e4;color:#8c3312}
+.who b{font-size:13px;display:block}
+.who small{display:block}
+.section{margin:14px 0}
+.section .line{gap:4px 15px}
+.legendKey{color:var(--soft);font-size:12px}
+.legendKey b:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--tone);margin:0 5px 0 12px}
+#bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:9px}
+#bars button{padding:0 2px 4px;background:transparent;border:1px solid transparent;display:grid;grid-template-rows:24px 78px 22px;font-size:12px;color:var(--soft)}
+#bars button[aria-pressed=true]{border-color:#6c919a;background:#eef6f6;color:var(--ink)}
+#bars button:hover{border-color:var(--b)}
+#bars span{line-height:24px}
+.tracks{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #a7babb;gap:3px}
+.tracks b{width:31%;max-width:20px;border-radius:3px 3px 0 0}
+.tracks b:first-child{background:var(--a)}
+.tracks b:last-child{background:var(--b)}
+.phase{display:grid;grid-template-columns:2fr 5fr 5fr 2fr;gap:4px;text-align:center;font-size:12px;color:var(--soft);margin-top:4px}
+.phase div{background:#edf4f3;border-radius:4px;padding:3px 1px}
+.phase div:first-child,.phase div:last-child{background:#f1f3f5}
+#roundLine{margin-top:10px;text-align:center;font-size:13px}
+#scopeLine{margin:6px 0 12px;font-size:13px;color:var(--soft)}
+.results{width:100%;border-collapse:collapse;font-size:13px;text-align:right}
+th,td{font-weight:500;padding:6px;text-align:right;border-bottom:1px solid #e1e8e8}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:12px;color:var(--soft);background:#f1f5f5}
+.results button{padding:4px 8px;font-size:13px;color:inherit;background:transparent}
+.results [aria-pressed=true]{background:#123546;color:white;border-color:#123546}
+.results tbody tr.current{background:#f0f8f6}
+.results .gain,.results .loss{font-weight:700}
+details{padding:9px 2px;font-size:13px;color:var(--soft);border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;color:var(--ink)}
+details p{margin-top:8px}
+code{overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:12px}
+footer{margin:10px 0 28px}
+@media(max-width:1050px){
+.controls{gap:9px 16px}.timing{padding:8px}.line select{font-size:14px}
+.total strong{font-size:18px}.summary{gap:8px 20px}.callouts{gap:8px}.note{min-height:37px}
+}
+@media(max-width:820px){
+main,.wrap{padding-inline:14px}.panel{padding:12px}
+.line .total{text-align:left}.line label{flex-basis:100%}.line select{width:100%}
+.racks{gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))}.pair{gap:9px}
+.controls{display:grid;grid-template-columns:1fr 1fr;padding:11px}.controls label{display:flex;align-items:center;justify-content:space-between}
+.labels,.methods{grid-column:1/-1}.methods button{flex:1}.timing{gap:5px;grid-template-columns:1fr 1fr}
+.timing>div:first-child{grid-column:1/-1}.legendKey{margin-left:-8px}
+.who{grid-template-columns:repeat(2,1fr)}
+header .wrap{display:block;padding-block:18px}#scope{display:inline-block;margin-top:10px}
+#bars{gap:1px}.tracks{gap:2px}
+#bars button{padding-inline:1px}
+}
+@media(max-width:580px){
+main,.wrap{padding-inline:9px}.panel{padding:9px}.pair{gap:7px}
+header .wrap{padding-block:14px}.brand{font-size:10px}.cases{gap:6px;margin:10px 0}
+.cases span{display:none}.cases button{font-size:12px;padding:6px 8px}
+.controls{padding:9px;column-gap:7px;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr)}
+.controls label,.labels{font-size:12px}.controls label{display:block}
+#amounts{flex:1}#amounts button{min-width:0;flex:1;padding:3px}
+.controls select{padding:6px 3px;width:100%;margin:3px 0 0;font-size:13px}
+.line select{font-size:12px;padding:6px 1px}.line label{gap:4px}
+.total{white-space:normal}.total strong{font-size:17px;display:inline-block;margin-left:3px}
+.letter{width:20px;height:22px;font-size:12px}
+.timing{padding:6px}.timing strong{font-size:16px}.timing dt{font-size:11px}
+.timing dd,.who b,.who small{font-size:11px}
+.racks{gap:4px;margin-top:8px}
+.rack{padding:4px 1px 5px}.rack span{font-size:11px}.rack.late:after{width:4px;height:4px;top:2px;right:2px}
+.rack i{gap:1px}.rack i b{height:3px}.note{font-size:11px;min-height:36px}
+.drill{padding:9px;font-size:12px}.drill .line{gap:2px 10px}
+.who{gap:4px}.who div{padding:5px 1px}
+.legend{margin:9px 1px;font-size:11px;gap:4px}
+h2{font-size:15px}.summary{gap:6px 15px}.summary strong{font-size:16px}
+#message{font-size:12px}.phase{font-size:10px}.phase div{display:flex;align-items:center;justify-content:center}
+#bars button{font-size:10px}#bars button span:last-child{font-size:9px}.tracks{gap:1px}
+#roundLine{font-size:12px}#scopeLine{font-size:12px}
+th,td{padding:6px 3px;font-size:11px}.results button{font-size:11px;padding:5px}
+thead th{font-size:11px}.results .secondary{display:none}
+}
+@media(max-width:380px){.timing dt{font-size:10px}.controls label{display:block}.controls select{width:100%;margin:3px 0 0}.summary{gap:10px}.summary strong{font-size:15px}.line select{font-size:11px}.note{min-height:50px}}
+@media print{body{background:white}header{background:white;color:var(--ink)}.brand,header p,#scope{color:var(--soft)}.cases,.methods{display:none}.section,.pair{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div><div class="brand">SimAI　/　集合通信　·　独立复验</div>
+ <h1>慢上联如何影响 AllReduce</h1>
+ <p>128 个端点分属 32 个机架，每端点 4 MiB。固定快路径均分，只改变跨机架的通信伙伴。</p></div>
+ <div id="scope"></div>
+</div></header>
+<main>
+ <div class="cases"><span>案例速览</span>
+ <button type="button" id="benefit">32 个慢机架 · 冲突分散</button>
+ <button type="button" id="setback">24 个慢机架 · 局部快，全程慢</button>
+ </div>
+ <div class="controls">
+ <div class="labels">慢机架数<div id="amounts" role="group" aria-label="慢机架数"></div></div>
+ <label>布局种子<select id="seed"></select></label>
+ <label>通信轮次<select id="step"></select></label>
+ <div class="methods"><button type="button" id="swap">交换 A / B</button><button type="button" id="strong">选本档最快基线</button></div>
+ </div>
+ <div class="callouts" aria-live="polite">
+ <div class="summary">
+ <div><small>本轮 B 相对 A</small><strong id="difference"></strong></div>
+ <div><small>本次全程 B 相对 A</small><strong id="effect"></strong></div>
+ </div>
+ <p id="message"></p>
+ </div>
+ <div class="pair">
+ <article class="panel side a" id="panelA">
+ <div class="line"><label><span class="letter">A</span><select id="a" aria-label="A 对照映射"></select></label>
+ <div class="total">全程 <strong id="totalA"></strong> µs</div></div>
+ <p class="note" id="descA"></p>
+ <dl class="timing">
+ <div><dt>本轮用时</dt><dd><strong id="timeA"></strong> µs</dd></div>
+ <div><dt>单架冲突峰值</dt><dd id="peakA"></dd></div>
+ <div><dt>本轮 QP</dt><dd id="qpA"></dd></div>
+ </dl>
+ <div class="racks" id="rackA" aria-label="A 机架分布"></div>
+ </article>
+ <article class="panel side b" id="panelB">
+ <div class="line"><label><span class="letter">B</span><select id="b" aria-label="B 比较映射"></select></label>
+ <div class="total">全程 <strong id="totalB"></strong> µs</div></div>
+ <p class="note" id="descB"></p>
+ <dl class="timing">
+ <div><dt>本轮用时</dt><dd><strong id="timeB"></strong> µs</dd></div>
+ <div><dt>单架冲突峰值</dt><dd id="peakB"></dd></div>
+ <div><dt>本轮 QP</dt><dd id="qpB"></dd></div>
+ </dl>
+ <div class="racks" id="rackB" aria-label="B 机架分布"></div>
+ </article>
+ </div>
+ <div class="legend">
+ <div class="scale"><span>每架冲突分片数</span><b data-c="0">0</b><b data-c="1">1</b><b data-c="2">2</b><b data-c="3">3</b><b data-c="4">4</b></div>
+ <span>格内数字为机架编号，四小格对应分片 0–3。圆点标记本轮最后完成的 QP 所在发送机架。</span>
+ </div>
+ <div class="drill">
+ <div class="line"><strong id="selectedRack"></strong><span id="selectedDetail"></span></div>
+ <p class="muted">点击机架查看四个分片的伙伴。两端都降速且慢脊方向不同，记为一次冲突。</p>
+ <div class="pair"><div class="who" id="whoA"></div><div class="who" id="whoB"></div></div>
+ </div>
+ <section class="panel section">
+ <div class="line"><h2>逐轮耗时</h2><span class="legendKey"><b style="--tone:var(--a)">A 对照</b><b style="--tone:var(--b)">B 比较</b>　同一刻度，单位 µs</span></div>
+ <div id="bars" aria-label="选择通信轮次"></div>
+ <div class="phase"><div>机架内</div><div>跨机架 · 递归折半</div><div>跨机架 · 递归加倍</div><div>机架内</div></div>
+ <p id="roundLine"></p>
+ </section>
+ <section class="panel section">
+ <h2 id="aggregate"></h2>
+ <p id="scopeLine"></p>
+ <table class="results">
+ <thead><tr><th>慢机架数</th><th class="secondary">A 均值 µs</th><th class="secondary">B 均值 µs</th><th>平均降幅</th><th>95% 区间</th><th>胜 / 平 / 负</th></tr></thead>
+ <tbody id="rows"></tbody>
+ </table>
+ <p class="muted" style="margin-top:9px" id="baseNote"></p>
+ </section>
+ <footer>
+ <details><summary>如何读图和复核数字</summary>
+ <p>分片指同一机架内 4 个独立端点分别负责的数据。每轮每个端点和一个伙伴交换，将单条消息分成多个队列对（QP）仍只计一个分片。最集中机架的值为 32 个发送机架中的最大冲突分片数。圆点可同时出现多个，实际最晚完成的机架与最集中机架可以不同。</p>
+ <p>所有接入链路为 200 Gbit/s，每叶到四个脊各为 100 Gbit/s。每个慢机架有一条双向上联降至 25 Gbit/s。fast_dense 将消息按 FP32 元素均分给两端都未降速的脊。慢脊编号为 0–3。此页只对比这一分流规则下的八种映射。</p>
+ <p>每轮从共同就绪计时，到该轮最后一个 QP 完成。第 1、2、13、14 轮在机架内，其他轮在机架之间。全程为带有逐轮屏障的一次集合通信，未计入 GPU 计算、映射求解、探测或控制分发。所有时长均来自 SimAI 包级回放。</p>
+ <p>每个种子计算 100 × (1 − B 全程 / A 全程)，再求均值。区间来自配对种子的 10,000 次有放回重采样，保留相同方案的零差。所有档位共享种子，同一种子的慢机架集合逐档嵌套。区间描述本组布局波动，不保证在生产集群复现。页面用未舍入的时间计算差异。</p>
+ </details>
+ <details><summary>当前记录的来源与 SHA-256</summary>
+ <p>输入表为 results/diversity/portfolio_confirm.csv。原始流与完成记录位于 runs/portfolio。可用 python3 -m src.layout_view 重新生成本页。</p>
+ <div id="source"></div></details>
+ </footer>
+</main>
+<script id="data" type="application/json">__LAYOUT_DATA__</script>
+<script>
+'use strict';
+const byId = id=>document.getElementById(id);
+const D = JSON.parse(byId('data').textContent);
+const methods = {
+  plain:'物理原序', group:'慢脊分组', kitor:'Kitor 近邻',
+  sample:'统一随机搜索', random:'分片随机搜索',
+  best:'统一择优', lane_only:'原序换位', auto:'择优后换位'
+};
+const choices = {...methods,pad:'健康机架补位',parity:'奇偶分组'};
+const baselines = ['plain','group','kitor','sample','random'];
+const els = id=>byId(id).value;
+const place = (id,x)=>{byId(id).textContent=x};
+const fmt = n=>String(n).padStart(2,'0');
+const us = ns=>(ns/1000).toFixed(3);
+const total = run=>run.t.reduce((a,b)=>a+b,0);
+const labels = ['机架内折半','机架内折半', ...Array(5).fill('跨机架折半'), ...Array(5).fill('跨机架加倍'),'机架内加倍','机架内加倍'];
+const cssClass = n=>n>0?'gain':n<0?'loss':'';
+const amount = n=>Math.abs(n)<0.005?'0.00':n.toFixed(2).replace('-','−');
+const pct = n=>amount(n)+'%';
+const opts=(pairs)=>pairs.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
+const hasCase=D.seeds.includes(8302);
+let count=32,seed=hasCase?8302:D.seeds[0],step=2,rack=0,trial,records;
+function element(id,tag,attrs={}){
+ const el=document.createElement(tag);
+ for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+ byId(id).append(el);
+ return el;
+}
+function init(){
+ byId('scope').className=D.preview?'preview':'';
+ place('scope',(D.preview?'预览 · ':'')+D.seeds.length+' 个配对种子  /  '+D.seeds.length*D.counts.length+' 个布局');
+ for(const c of D.counts){
+  const button=element('amounts','button',{'type':'button','data-count':c,'aria-label':c+' 个慢机架'});
+  button.textContent=c;button.onclick=()=>setCount(c);
+ }
+ byId('seed').innerHTML=opts(D.seeds.map(n=>[n,n]));
+ byId('step').innerHTML=opts(labels.map((s,t)=>[t,'第 '+(t+1)+' 轮 · '+s]));
+ byId('seed').onchange=()=>{seed=+els('seed');update()};
+ byId('step').onchange=()=>{step=+els('step');update()};
+ for(const key of ['a','b']){
+  byId(key).innerHTML=opts(D.methods.map(k=>[k,methods[k]]));
+  byId(key).onchange=()=>update();
+ }
+ byId('swap').onclick=()=>{
+  const a=els('a');byId('a').value=els('b');byId('b').value=a;update();
+ };
+ byId('strong').onclick=()=>{byId('a').value=strongest();update()};
+ byId('benefit').disabled=byId('setback').disabled=!hasCase;
+ byId('benefit').onclick=()=>example(32,2);
+ byId('setback').onclick=()=>example(24,4);
+ for(const side of ['A','B']){
+  for(let i=0;i<32;i++){
+   const el=element('rack'+side,'button',{type:'button',class:'rack'});
+   el.innerHTML='<span>'+fmt(i)+'</span><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>';
+   el.onclick=()=>{rack=i;detail()};
+  }
+ }
+ for(let t=0;t<14;t++){
+  const button=element('bars','button',{type:'button'});
+  button.innerHTML='<span>'+fmt(t+1)+'</span><div class="tracks"><b></b><b></b></div><span></span>';
+  button.onclick=()=>{step=t;update()};
+ }
+ for(const c of D.counts){
+  const row=element('rows','tr',{'data-count':c});
+  row.innerHTML='<td><button type="button">'+c+' / 32</button></td><td class="secondary"></td><td class="secondary"></td><td></td><td></td><td></td>';
+  row.querySelector('button').onclick=()=>setCount(c);
+ }
+ example(32,2);
+}
+function example(c,t){
+ count=c;step=t;seed=hasCase?8302:D.seeds[0];
+ byId('a').value='best';byId('b').value='auto';update();
+}
+function setCount(c){count=c;update()}
+function mean(c,m){
+ const values=D.seeds.map(s=>total(D.groups[c].trials[s].runs[m]));
+ return values.reduce((x,y)=>x+y,0)/values.length;
+}
+function strongest(){
+ return baselines.filter(m=>m!==els('b')).sort((x,y)=>mean(count,x)-mean(count,y))[0];
+}
+function describe(m){
+ const base=choices[trial.selected];
+ const did=trial.runs[m].h!==trial.runs[m==='auto'?'best':'plain'].h;
+ switch(m){
+  case 'best':return '候选按瓶颈轮次择优，本次采用'+base+'。';
+  case 'auto':return '从'+base+'出发，'+(did?'采用分片换位。':'沿用统一排列。');
+  case 'lane_only':return did?'在物理原序上执行分片换位。':'本次保留物理原序。';
+  case 'group':return '先放健康机架，再按降速方向分组。';
+  case 'plain':return '直接按物理机架编号匹配伙伴。';
+  case 'kitor':return '按可用路径总容量优先选择近邻机架。';
+  case 'random':return '各分片独立排列，八次随机搜索择优。';
+  case 'sample':return '四分片统一排列，八次随机搜索择优。';
+ }
+}
+function maps(run){
+ const level=Math.min(step,13-step)-2;
+ const local=level<0;
+ const links=Array.from({length:32},(_,i)=>{
+  return [0,1,2,3].map(l=>{
+   const target=local?i:parseInt(run.p[level][i*4+l],32);
+   const a=trial.label[i],b=trial.label[target];
+   const mixed=!local&&a!=='-'&&b!=='-'&&a!==b;
+   return {target,direction:b,mixed};
+  });
+ });
+ const values=links.map(group=>group.reduce((n,x)=>n+(x.mixed?1:0),0));
+ return {local,links,values,max:Math.max(...values)};
+}
+function showPanel(id,m){
+ const run=trial.runs[m],grid=maps(run);
+ place('total'+id,us(total(run)));
+ place('desc'+id,describe(m));
+ place('time'+id,us(run.t[step]));
+ place('peak'+id,grid.local?'机架内':grid.max+' / 4');
+ place('qp'+id,run.q[step].toLocaleString('en-US'));
+ [...byId('rack'+id).children].forEach((button,i)=>{
+  const last=((run.last[step]>>>i)&1)===1;
+  const value=grid.values[i];
+  const stat=grid.local?'机架内交换':value+' 个冲突分片';
+  const tip=id+' · 机架 '+fmt(i)+'，'+stat+(last?'，包含最晚完成的 QP':'');
+  button.title=tip;button.setAttribute('aria-label',tip);
+  button.setAttribute('data-c',grid.local?'local':value);
+  button.classList.toggle('late',last);
+  [...button.querySelectorAll('i b')].forEach((tick,l)=>tick.classList.toggle('hit',grid.links[i][l].mixed));
+ });
+ return {run,...grid};
+}
+function direction(b){return b==='-'?'上联健康':'慢脊 '+b}
+function detail(){
+ const {A,B}=records;
+ const suffix=A.local?'本轮无跨机架冲突。':'冲突分片数从 '+A.values[rack]+' 变为 '+B.values[rack]+'。';
+ place('selectedRack','机架 '+fmt(rack)+'　·　'+direction(trial.label[rack]));
+ place('selectedDetail',suffix);
+ for(const id of ['A','B']){
+  const g=records[id];
+  [...byId('rack'+id).children].forEach((button,i)=>button.setAttribute('aria-pressed',i===rack));
+  byId('who'+id).innerHTML=g.links[rack].map(({target,direction:label,mixed},lane)=>{
+   const peer=g.local?'端点 '+(4*rack+(lane^(1<<Math.min(step,13-step)))):'机架 '+fmt(target);
+   return '<div class="'+(mixed?'alert':'')+'"><b>'+id+' · '+lane+'</b><small>'+peer+'</small><small>'+(g.local?'架内':direction(label))+'</small></div>';
+  }).join('');
+ }
+}
+function chart(a,b){
+ const max=Math.max(...a.t,...b.t);
+ [...byId('bars').children].forEach((button,t)=>{
+  const diff=a.t[t]-b.t[t];
+  const text='第 '+(t+1)+' 轮，A 用时 '+us(a.t[t])+' µs，B 用时 '+us(b.t[t])+' µs';
+  button.setAttribute('aria-pressed',step===t);
+  button.title=text;button.setAttribute('aria-label',text);
+  [...button.querySelectorAll('b')].forEach((bar,index)=>bar.style.height=((index?b:a).t[t]/max*100)+'%');
+  button.lastChild.textContent=diff>0?'↓':diff<0?'↑':'=';
+  button.lastChild.className=cssClass(diff);
+ });
+ place('roundLine','第 '+(step+1)+' 轮 · '+labels[step]+'　 A '+us(a.t[step])+' µs　 B '+us(b.t[step])+' µs。箭头表示 B 相对 A 的用时变化。');
+}
+function summary(a,b){
+ const activeA=els('a'), activeB=els('b');
+ const same=a.h===b.h;
+ const local=records.A.local;
+ const pair=c=>hasCase&&count===c&&seed===8302&&activeA==='best'&&activeB==='auto';
+ const positive=pair(32)&&step===2,negative=pair(24)&&step===4;
+ byId('benefit').setAttribute('aria-pressed',positive);
+ byId('setback').setAttribute('aria-pressed',negative);
+ const change=(id,x,y,relative)=>{
+  const n=x-y;
+  const fraction=Math.abs(n)*100/x;
+  place(id,n===0?'持平':(n>0?'缩短 ':'延长 ')+(relative?(fraction<.005?'不足 0.01%':pct(fraction)):us(Math.abs(n))+' µs'));
+  byId(id).className=cssClass(n);
+ };
+ change('difference',a.t[step],b.t[step],false);
+ change('effect',total(a),total(b),true);
+ let note='本次只反映种子 '+seed+'，请结合下方全体种子的结果判断趋势。';
+ if(same)note='两个选项采用同一份通信计划。配对统计保留这次零差。';
+ else if(positive)note='本轮两边都发出 '+a.q[step]+' 条 QP。最集中机架的冲突分片由 '+records.A.max+' 个减到 '+records.B.max+' 个，整次通信也更快。';
+ else if(negative)note='第 5 轮缩短了 '+us(a.t[step]-b.t[step])+' µs，但第 3 轮多用了 '+us(b.t[2]-a.t[2])+' µs。点击第 3 轮查看。';
+ else if(local)note='本轮只在机架内交换，分片冲突统计仅适用于跨机架轮次。';
+ place('message',note);
+ const na=methods[activeA],nb=methods[activeB];
+ place('aggregate','全部配对种子 · '+na+' → '+nb);
+ const stat=D.groups[count].stats[activeA][activeB];
+ place('scopeLine','正值表示 B 更快。当前档位的 '+stat.n+' 个种子中，'+stat.changed+' 个使用了不同的通信计划。每个种子计一次，点击行首可切换档位。');
+ for(const tr of byId('rows').children){
+  const c=+tr.dataset.count,z=D.groups[c].stats[activeA][activeB];
+  tr.classList.toggle('current',c===count);
+  tr.querySelector('button').setAttribute('aria-pressed',c===count);
+  tr.cells[1].textContent=us(mean(c,activeA));
+  tr.cells[2].textContent=us(mean(c,activeB));
+  tr.cells[3].textContent=pct(z.gain);
+  tr.cells[3].className=cssClass(z.gain);
+  tr.cells[4].textContent=amount(z.lo)+'% 至 '+amount(z.hi)+'%';
+  tr.cells[5].textContent=[z.wins,z.ties,z.losses].join(' / ');
+ }
+ const winner=strongest();
+ place('baseNote','“选本档最快基线”将 A 切换为 '+methods[winner]+'。在原序、分组、Kitor 和两种随机搜索中排除 B 后，取当前档所有种子的平均用时最短者。该对照由本组结果选出，仅供探索。');
+ byId('source').innerHTML=[['输入表',D.table],['A 通信计划',a.h],['A 完成记录',a.f],['B 通信计划',b.h],['B 完成记录',b.f]].map(([k,v])=>'<p>'+k+'　<code>'+v+'</code></p>').join('');
+}
+function update(){
+ byId('seed').value=String(seed);
+ byId('step').value=String(step);
+ for(const el of byId('amounts').children)el.setAttribute('aria-pressed',+el.dataset.count===count);
+ trial=D.groups[count].trials[seed];
+ records={A:showPanel('A',els('a')),B:showPanel('B',els('b'))};
+ const {A,B}=records;
+ const score=i=>Math.abs(A.values[i]-B.values[i])*10+A.values[i]+B.values[i];
+ rack=0;
+ for(let i=1;i<32;i++)if(score(i)>score(rack))rack=i;
+ detail();
+ chart(A.run,B.run);
+ summary(A.run,B.run);
+}
+init();
+</script>
+</body></html>

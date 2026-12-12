@@ -2,6 +2,18 @@
 
 **本项目旨在完成可复现的硕士毕业设计研究闭环。** 从论文机制出发，构造可审计的工作负载，在 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 中做包级仿真，组合算法、拆解收益，再用新布局、负载、规模和强对照验证。结论限于通信阶段。
 
+## 当前重点 · 异构上联下的 AllReduce
+
+固定同一个递归折半与倍增算法，让在不同脊方向上降速的机架尽可能避开早期的大消息交换。四个独立分片可以使用不同的机架顺序，分散无法避开的慢路径冲突。研究面向启动前已知的链路速率，暂不计故障定位、分发计划及计算代价。
+
+[128 端点的离线逐轮复验](reports/layout.html)含正反案例和原始时间。下载后可直接用浏览器打开。[事先固定的比较规则](docs/layout_protocol.md)及[已有工作与适配边界](docs/hetero_prior.md)给出测量方法。每端点 4 MiB，在 32 个机架中分别随机选 4、16、24、32 个，使每个受影响机架的一条 100 Gbit/s 上联降至 25 Gbit/s。每档 12 个配对种子。
+
+- 半数机架降速时，统一选序比原序缩短 16.88%，比近邻重排适配版缩短 14.91%，比从八组分片随机排列中择优缩短 11.89%。
+- 所有机架降速时，逐分片换位在统一选序基础上再缩短 5.48%，11 胜 1 平。24 个机架降速时平均延长 0.09%，其中 11 平 1 负。不同档位的百分比不能相加。
+- 只影响 4 个机架时，组合策略与从八个统一随机排列中择优基本持平。公开的 [624 条策略记录](results/diversity/portfolio_confirm.csv)含 503 组不同输入。相同输入不重复计为独立样本。
+
+复算汇总表可执行 `python3 -m src.layout_audit --suites confirm`。按步骤生成双叶标定和独立验证的原始轨迹后可加 `--raw`，并用 `python3 -m src.layout_view` 重建逐轮页面。
+
 ## 不同机制的独立比较
 
 各条实验线分别选用作业时间、集合操作完成时间或传输完成时间。不同任务的百分比不能直接合并。扩展实验单列于 [results/diversity](results/diversity)，不计入下方 KV 实验的运行总数。
@@ -64,7 +76,7 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 ## 研究资料
 
 - [硕士论文六章结构、两项贡献与答辩证据](docs/thesis.md)
-- [文献地图与备选方向](docs/literature.md)和 [37 条 BibTeX](papers/references.bib)
+- [文献地图与备选方向](docs/literature.md)和 [59 条 BibTeX](papers/references.bib)
 - [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)
 - [事先确定的比较规则](docs/experiment_protocol.md)、[Mooncake 请求轨迹的用法](docs/traces.md)
 - [BWR 直接先例和额外强基线](docs/neighbors.md)、[独立重算与混合业务](docs/diagnostics.md)

@@ -14,7 +14,9 @@ def get(row):
     for attempt in range(4):
         try:
             if not file.is_file():
-                with urlopen(Request(url,headers={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64)'}),timeout=22) as response:
+                # Some university repositories serve an HTML landing page to browsers.
+                request=Request(url) if attempt%2 else Request(url, headers={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64)'})
+                with urlopen(request,timeout=22) as response:
                     content=response.read(24*1024*1024)
                     if not content.startswith(b'%PDF-'):raise ValueError('not PDF')
                 file.write_bytes(content)

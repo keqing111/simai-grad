@@ -10,7 +10,7 @@
 
 | 问题 | 已有机制及原文位置 | 对本实验的约束 |
 |---|---|---|
-| 如何排列递归伙伴 | [Mirsadeghi 与 Afsahi，IPDPSW 2016，第 3–4 页，算法 1、2](https://www.queensu.ca/academia/afsahi/pprl/papers/IPDRM-2016.pdf#page=4)按照递归倍增 AllGather 的通信量顺序寻找距离近的空闲核。[Kitor 2023 年硕士论文《Novel Allreduce Algorithms for Distributed Deep Learning》，第 84–85 页，算法 4.2](https://qspace.library.queensu.ca/bitstreams/0e07c19d-be4b-46e8-9338-48e2172c689c/download#page=85)直接给出 ReduceScatter 加 AllGather 的重排算法 | 不能把“大消息优先找近邻”本身列为创新。将算法 4.2 适配到机架级，并给它同样的故障位置和容量信息 |
+| 如何排列递归伙伴 | [Mirsadeghi 与 Afsahi，IPDPSW 2016，第 3–4 页，算法 1、2](https://www.queensu.ca/academia/afsahi/pprl/papers/IPDRM-2016.pdf#page=4)按照递归倍增 AllGather 的通信量顺序寻找距离近的空闲核。[Kitor 2023 年硕士论文《Novel Allreduce Algorithms for Distributed Deep Learning》](https://hdl.handle.net/1974/31584)的[第 84–85 页，算法 4.2](https://queensu.scholaris.ca/server/api/core/bitstreams/0e07c19d-be4b-46e8-9338-48e2172c689c/content#page=85)直接给出 ReduceScatter 加 AllGather 的重排算法 | 不能把“大消息优先找近邻”本身列为创新。将算法 4.2 适配到机架级，并给它同样的故障位置和容量信息 |
 | 能否通过换 rank 绕开拥塞 | [Gupta 等，REACT 预印本，第 6–8 页，§5.2–5.3](https://arxiv.org/pdf/2609.04417#page=7)从历史流完成时间识别拥塞，再对全图、子块或等价位置做语义安全的置换 | 报告静态预知链路与在线测量的差别。若加局部换位对照，应注明只适配置换操作，未复现拥塞检测和重配置 |
 | 如何控制多条上联 | [Li 等，CTCCL，ICS 2025，第 5–7 页，§3 及第 10 页图 7](https://hpcrl.github.io/ICS2025-webpage/program/Proceedings_ICS25/ics25-33.pdf#page=6)把 QP 源端口与上联关联，上联故障后把受影响的数据重新分给工作中的 QP，并研究并行 QP 的代价 | 用源端口锁定路径、把消息拆成多条 QP、避开坏链路均有先例。增加每个发送端均分至可用快路径的 `fast_dense`，与按机架对总量稀疏分发的 `fast` 分开比较。慢链路仍能传输，把它当成不可用是一项对照假设 |
 | 生产网络的多 QP 代价 | [Gangidi 等，Meta RoCE，SIGCOMM 2024，第 5–8 页，§4.1–4.5](https://engineering.fb.com/wp-content/uploads/2024/08/sigcomm24-final246.pdf#page=6)比较单条消息拆分、整条消息在多个 QP 间轮转、增强哈希、流量工程和流段切换。多条链路同时故障会削弱既定流量工程方案 | 保留整消息对照。SimAI 回放中统计的是发起的 QP 传输数，不能直接等同于真实网卡常驻 QP、峰值状态或建连次数 |
