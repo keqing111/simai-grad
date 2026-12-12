@@ -10,6 +10,19 @@ from .fabric import Spec, run_suite, ROOT, BIN
 PROJECT_QUOTA_BYTES=40_000_000_000
 
 
+def project_folder(root):
+    """Both tools.reproduce profiles use the enclosing workspace's disk budget."""
+    root=Path(root).resolve()
+    if (root.parts[-3:] in {('runs','replica','full'),('runs','replica','pilots')}
+        and (root/'bin').is_symlink() and (root/'bin').resolve()==root.parents[2]/'bin'):
+        root=root.parents[2]
+    return root.parent
+
+
+def project_usage(root=ROOT):
+    return int(subprocess.check_output(['du','-s','-B1',str(project_folder(root))]).split()[0])
+
+
 @dataclass(frozen=True)
 class Group:
     specs:tuple[Spec,...]
@@ -118,7 +131,7 @@ def check_limits(g,workers,bytes_used):
 
 def run(tag,workers,binary=BIN):
     g=plan[tag]
-    b=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
+    b=project_usage()
     check_limits(g,workers,b)
     print('project bytes',b,'group',tag,'trials',len(g.seeds)*len(g.specs)*len(g.policies),flush=True)
     run_suite(tag,g.specs,g.seeds,g.policies,workers,binary.resolve(),g.audit)

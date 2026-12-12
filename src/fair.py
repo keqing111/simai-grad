@@ -1,11 +1,11 @@
 """Held-out response to the short-flow regression observed in the primary data."""
 from __future__ import annotations
-import argparse,subprocess
+import argparse
 from itertools import product
 import numpy as np
 import pandas as pd
 from .fabric import ROOT,run_suite
-from .design import fair,check_limits
+from .design import project_usage,fair,check_limits
 from .diagnostics import replay,read,distribution
 from .evaluate import load,resampling
 from .study import write_csv,sha
@@ -85,7 +85,7 @@ if __name__=='__main__':
     cli.add_argument('--verify-only',action='store_true')
     a=cli.parse_args()
     if not a.verify_only:
-        used=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
+        used=project_usage()
         check_limits(fair,a.workers,used)
         run_suite('fair',fair.specs,fair.seeds,fair.policies,a.workers,ROOT/'bin/SimAIFair',True)
     audit()

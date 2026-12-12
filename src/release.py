@@ -1,10 +1,10 @@
 """Audit and isolate ambiguity in the ARK release pseudocode on exactly two leaves."""
-import argparse,heapq,subprocess
+import argparse,heapq
 import pandas as pd
 from .study import ROOT,sha,write_csv
 from .diagnostics import read
 from .fabric import run_suite
-from .design import releases,check_limits
+from .design import project_usage,releases,check_limits
 from .evaluate import load
 
 MASK=(1<<64)-1
@@ -129,7 +129,7 @@ def verify(raw=False):
 
 def run(tag,workers):
     g=releases[tag]
-    used=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
+    used=project_usage()
     check_limits(g,workers,used)
     run_suite(tag,g.specs,g.seeds,g.policies,workers,ROOT/'bin/SimAIRelease',g.audit)
     stats=[]

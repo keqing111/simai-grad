@@ -4,8 +4,8 @@ from dataclasses import dataclass,replace
 from functools import lru_cache
 from itertools import product
 from pathlib import Path
-import argparse,csv,json,subprocess
-from .design import group,series,compact,check_limits
+import argparse,csv,json
+from .design import project_usage,group,series,compact,check_limits
 from .fabric import ROOT,BIN,Spec,Flow,Offer,demands,run_one,trace_data,rng
 from .study import parallel
 from .netkv import Decoder,DecodeModel,Tier,offers,transfer_ns
@@ -122,7 +122,7 @@ def window(spec,seed):
 
 def run(tag,workers,binary):
     g=traces[tag]
-    used=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
+    used=project_usage()
     check_limits(g,workers,used)
     items=list(product(range(len(g.specs)),g.seeds,g.policies))
     def cell(i,seed,policy):

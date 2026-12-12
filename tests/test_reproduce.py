@@ -70,3 +70,16 @@ def test_factored_inference_follows_receipts_and_precedes_audit():
     names=[s[1] for s in commands]
     assert names.index('src.receipts')<names.index('src.factors')<names.index('src.evidence')
     assert 'factorial' in commands[names.index('src.diagnostics')]
+
+
+@pytest.mark.parametrize('name',['pilots','full'])
+def test_nested_lab_uses_outer_directory_budget(tmp_path,name):
+    from src.design import project_folder,project_usage
+    from tools.reproduce import isolated
+    lab=tmp_path/'simai_lab'
+    for sub in ('src','tools','bin'):(lab/sub).mkdir(parents=True)
+    base=isolated(name,lab)
+    (tmp_path/'sibling.bin').write_bytes(b'x'*100000)
+    assert project_folder(base)==project_folder(lab)==tmp_path
+    assert project_usage(base)==project_usage(lab)>=100000
+    assert project_folder(tmp_path/'other'/'runs'/'replica'/name)==tmp_path/'other'/'runs'/'replica'

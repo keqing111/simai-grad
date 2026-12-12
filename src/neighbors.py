@@ -1,6 +1,6 @@
 """Additional BWR and ideal progress-information controls. Independent executable."""
-import argparse,subprocess
-from .design import neighbors,check_limits
+import argparse
+from .design import project_usage,neighbors,check_limits
 from .fabric import ROOT,run_suite
 from .study import sha
 from .evaluate import load
@@ -45,7 +45,7 @@ if __name__=='__main__':
     cli.add_argument('--verify-only',action='store_true')
     a=cli.parse_args()
     if not a.verify_only:
-        used=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
+        used=project_usage()
         check_limits(neighbors,a.workers,used)
         run_suite('neighbors',neighbors.specs,neighbors.seeds,neighbors.policies,
                   a.workers,ROOT/'bin/SimAIComparison',audit=True)
