@@ -1,0 +1,23 @@
+{
+  "source_sha": "d0fd1e362816af4ea112c786161247d3ae35f8e7c71daecb29eb3b8545dcac0a",
+  "binary_sha": "fcbbdd65b4c01d9e48bd2e670f948365f7c3fe8f64e0c84875862690062025ef",
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0",
+  "flags": [
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror"
+  ],
+  "blocks": 9,
+  "repeat": 32,
+  "processor": "12th Gen Intel(R) Core(TM) i5-12600KF",
+  "affinity": [
+    12,
+    13,
+    14,
+    15
+  ],
+  "times_sha": "99b49b605a0b282f1931500593d795ea3d0ab599bcf08fb24bac5082842b5654",
+  "note": "Reconstructed after measurement from the build command, original binary and process affinity log. The final Python-only checks finished after the CPU limit was lifted."
+}

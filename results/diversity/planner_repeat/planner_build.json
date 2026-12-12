@@ -1,0 +1,34 @@
+{
+  "source_sha": "d0fd1e362816af4ea112c786161247d3ae35f8e7c71daecb29eb3b8545dcac0a",
+  "binary_sha": "fcbbdd65b4c01d9e48bd2e670f948365f7c3fe8f64e0c84875862690062025ef",
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0",
+  "flags": [
+    "-std=c++17",
+    "-O3",
+    "-Wall",
+    "-Wextra",
+    "-Werror"
+  ],
+  "blocks": 9,
+  "repeat": 32,
+  "processor": "12th Gen Intel(R) Core(TM) i5-12600KF",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "times_sha": "981440b7d35af7ac2755f40eba2cd2d6b0a78ef85fd55e7cff0348933fc633ee"
+}
