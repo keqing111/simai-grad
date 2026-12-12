@@ -21,3 +21,17 @@
 ## 可复核算例
 
 [NetKV 第 4 页](https://arxiv.org/pdf/2606.03910#page=4) 的手算采用十进制 GB。第一个候选有效载荷 5 GB、50 Gbit/s、外部负载 0.2、同源在途流 1 条，有效 2.5 GB/s，传输时间 2 秒。第二个候选为 1 GB、25 Gbit/s、外部负载 0.2、同源在途为零，传输时间 0.40 秒。将第二个候选外部负载调到 0.5 则为 0.64 秒。代码通过这三个算例，也覆盖显存不足、非连续前缀、候选代价和排队项。包级回放只在单一网络层级上复现候选选择规则，未重现原论文四层部署和全部服务指标。
+
+## 计数上限与实际采用的前缀粒度
+
+[NetKV 第五节 C](https://arxiv.org/pdf/2606.03910#page=5) 对同源同层级的在途计数设默认上限 16。mixedcache 使用独立的 SimAINetkv 入口。它把选端时的共享因子设为 1 + min(16, 同源在途数)，不改变真实传输、路径评分所见的集合或完成事件。保留未封顶的基础入口供差异测试。超过 16 条在途传输时不应将基础入口当作 NetKV 论文默认设置。
+
+在 [NetKV 第三节 B](https://arxiv.org/pdf/2606.03910#page=3) 的模型中一块为 16 token。此处沿用 Mooncake 公共记录的 512 token 块，固定末块必传以满足正载荷要求。不能把缓存命中与 GPU 服务指标解释为原论文数值。
+
+每条 NetKV 策略记录 netkv_active_max（实测最大同源在途数）、cap_hits（超过 16 的决策数）和 cap_changes（保持当时所见状态不变，去掉上限将改变选端的次数）。后者仅作局部决策对照，不能用来估计整批请求在另一策略下的 FCT。非 NetKV 行不适用这三列，统一填 0。
+
+~~~bash
+python3 tools/build_probe.py --netkv
+python3 -m pytest -q tests/test_netkv.py checks/netkv_tests.py
+python3 -m src.real mixedcache --workers 4
+~~~

@@ -41,9 +41,12 @@ class DecodeModel:
         return blocked*iteration+iteration+self.slope_ns
 
 
-def transfer_ns(size,tier,active):
+def transfer_ns(size,tier,active,cap=16):
     if (size<0 or active<0 or tier.gbps<=0 or not 0<=tier.external<1 or tier.latency_ns<0):
         raise ValueError('invalid tier')
+    if cap is not None:
+        if cap<1:raise ValueError('invalid counter cap')
+        active=min(cap,active)
     return 8*size*(1+active)/(tier.gbps*(1-tier.external))+tier.latency_ns
 
 
@@ -69,10 +72,10 @@ def offers(decoders,tokens,bytes_per_token,hashes,model,block=16):
     return options
 
 
-def select(decoders,tokens,bytes_per_token,hashes,model,active,block=16):
+def select(decoders,tokens,bytes_per_token,hashes,model,active,block=16,cap=16):
     tiers={d.dst:d.tier for d in decoders}
     options=offers(decoders,tokens,bytes_per_token,hashes,model,block)
     def cost(x):
         t=tiers[x.dst]
-        return transfer_ns(x.size,t,active.get(t,0))+x.penalty_ns
+        return transfer_ns(x.size,t,active.get(t,0),cap=cap)+x.penalty_ns
     return min(options,key=cost,default=None)

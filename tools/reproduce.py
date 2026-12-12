@@ -128,7 +128,7 @@ def main():
     env.pop('PYTHONPATH',None)
     if a.profile=='full':
         evidence.check_manifest()
-        for mode in ('','--mixed','--comparison','--step','--fair','--release'):
+        for mode in ('','--mixed','--comparison','--step','--fair','--release','--netkv'):
             subprocess.run([sys.executable,'tools/build_probe.py']+([mode] if mode else []),
                            cwd=ROOT,env=env,check=True)
     names=tags(a.profile)

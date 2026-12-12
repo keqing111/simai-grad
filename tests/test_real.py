@@ -33,8 +33,11 @@ def test_netkv_cpp_corresponds_to_formula_and_raw_records(tmp_path):
     from src.evaluate import check_run
     rows=[(i*2,900+500*(i%3),[i%5,7,8,9]) for i in range(160)]
     spec=CacheSpec(hosts=16,offset=64,n=96,scale=16,choices=4,load=.6,penalty=True,cache_blocks=3)
-    a=task(tmp_path/'a',spec,22,'netkv+ark',rows=rows)
-    b=task(tmp_path/'b',spec,22,'joint+social',rows=rows)
+    # This fixture stays below the 16-flow cap. See checks/netkv_tests.py for saturation.
+    from src.lab import BIN
+    a=task(tmp_path/'a',spec,22,'netkv+ark',rows=rows,binary=BIN)
+    b=task(tmp_path/'b',spec,22,'joint+social',rows=rows,binary=BIN)
+    assert a['netkv_active_max']<=16 and a['cap_hits']==a['cap_changes']==0
     assert a['input_sha']==b['input_sha'] and a['differing']>0
     assert a['min_bytes']<=a['bytes']<=a['uncached_bytes']
     assert a['mean_total_us']>a['mean_us']
@@ -57,3 +60,12 @@ def test_full_trace_digest_is_checked_if_locally_cached():
     if not all((ROOT/'runs/traces'/f'{k}.jsonl').exists() for k in TRACE_DIGEST):
         pytest.skip('optional pinned public input absent')
     assert [len(trace_data(k)) for k in TRACE_DIGEST]==[12031,23608,3993]
+
+def test_counter_checks_include_netkv_eligibility_under_overload():
+    from src.real import counter_effect
+    from src.lab import Offer
+    opts=(Offer(4,3200,1300),Offer(5,1600,4900))
+    assert counter_effect(opts,40,4,100)==(1,1)
+    assert counter_effect(opts,16,4,100)==(0,0)
+    assert counter_effect(opts,17,4,100)==(1,0)
+    with pytest.raises(ValueError,match='choice'):counter_effect(opts,40,5,100)

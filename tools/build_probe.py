@@ -15,6 +15,7 @@ mode.add_argument('--comparison',action='store_true')
 mode.add_argument('--step',action='store_true')
 mode.add_argument('--fair',action='store_true')
 mode.add_argument('--release',action='store_true')
+mode.add_argument('--netkv',action='store_true')
 opt=cli.parse_args()
 variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
@@ -34,7 +35,15 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.release:
+if opt.netkv:
+    # NetKV §V.C. Apply the default cap to the estimator only.
+    # The actual link state and the flow counters used for routing are not clipped.
+    routing=once(routing,'if(receiver=="netkv") score+=load(tx(f.src),d.size,"count");',
+                  '''if(receiver=="netkv") {
+            const auto& origin=tx(f.src);
+            score+=8.*d.size*(1.+std::min<size_t>(16,origin.ids.size()))/origin.rate;
+        }''')
+elif opt.release:
     routing='bool literal_release=false, track_live=false;\n'+routing
     hook='    auto split=policy.find('
     routing=once(routing,hook,'''    literal_release=policy=="ark_literal";

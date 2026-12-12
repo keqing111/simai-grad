@@ -10,6 +10,8 @@ from .fabric import ROOT,BIN,Spec,Flow,Offer,demands,run_one,trace_data,rng
 from .study import parallel
 from .netkv import Decoder,DecodeModel,Tier,offers,transfer_ns
 
+CACHE_BINARY=ROOT/'bin/SimAINetkv'
+
 
 @dataclass(frozen=True)
 class CacheSpec(Spec):
@@ -66,19 +68,30 @@ def replay(spec,seed,rows):
     return flows,dict(uncached_bytes=total,min_bytes=low,differing=variable)
 
 
-def task(work,spec,seed,policy,rows=None,binary=BIN,audit=True):
+def counter_effect(options,active,chosen,gbps):
+    """Two local decisions on the same observed state. No counterfactual timing claim."""
+    def preferred(limit):
+        return min(options,key=lambda x:
+             transfer_ns(x.size,Tier(gbps),active,cap=limit)+x.penalty_ns).dst
+    if chosen!=preferred(16):raise ValueError('NetKV capped choice mismatch')
+    return int(active>16),int(active>16 and preferred(None)!=chosen)
+
+
+def task(work,spec,seed,policy,rows=None,binary=CACHE_BINARY,audit=True):
     flows,meta=replay(spec,seed,records(spec.shape) if rows is None else rows)
     run=run_one(work,spec,seed,policy,binary,audit,flows)
+    peaks=hits=changes=0
     if policy.startswith('netkv+'):
         # CPU reference formula checks every simulator-side NetKV choice.
         with open(Path(work)/'flows.csv') as inp:
             for r in csv.DictReader(inp):
                 options=flows[int(r['id'])].offers
-                preferred=min(options,key=lambda x:
-                    transfer_ns(x.size,Tier(spec.edge),int(r['tx_n']))+x.penalty_ns)
-                if int(r['dst'])!=preferred.dst:
-                    raise ValueError('single-tier NetKV calculation mismatch')
-    return {**run,**meta}
+                active=int(r['tx_n'])
+                peak,changed=counter_effect(options,active,int(r['dst']),spec.edge)
+                peaks=max(peaks,active)
+                hits+=peak
+                changes+=changed
+    return {**run,**meta,'netkv_active_max':peaks,'cap_hits':hits,'cap_changes':changes}
 
 
 # Natural timing and full payload in five disjoint, spread-out windows.
@@ -132,6 +145,11 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('tags',nargs='+',choices=sorted(traces))
     p.add_argument('--workers',type=int,default=4)
-    p.add_argument('--binary',type=Path,default=BIN)
+    p.add_argument('--binary',type=Path,default=BIN,help='Simulator for natural and timestamp.')
+    p.add_argument('--cache-binary',type=Path,default=CACHE_BINARY,help='Simulator with capped NetKV counter.')
     args=p.parse_args()
-    for name in args.tags:run(name,args.workers,args.binary.resolve())
+    for name in args.tags:
+        binary=args.cache_binary if name=='mixedcache' else args.binary
+        if not binary.is_file() and name=='mixedcache':
+            raise FileNotFoundError('Run python3 tools/build_probe.py --netkv')
+        run(name,args.workers,binary.resolve())

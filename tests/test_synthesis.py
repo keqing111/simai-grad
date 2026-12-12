@@ -66,3 +66,17 @@ def test_screening_reflects_all_primary_sources(tmp_path):
     text=b.compose()[0]
     assert '37 篇' in text and '短流' in text
     assert '建议把贡献' not in text
+
+def test_ark_comparison_distinguishes_negative_gaps_and_figure_peak(tmp_path):
+    from src.document import Book
+    from src.synthesis import replication_gap
+    from src.timeline import reproduce
+    df=pd.DataFrame([dict(seed=20261212,qps=q,policy=p,scale=1,n=1000,bytes=1_681_393_000_000,
+                           input_sha=str(q),mean_us=80 if p=='ark' else 100,
+                           p95_us=160 if p=='ark' else 200,fallback_count=100)
+                     for q in (1,5,10,15,20,25,30) for p in ('ecmp','ark')])
+    b=Book(tmp_path)
+    replication_gap(b,reproduce(df))
+    txt=b.compose()[0]
+    for s in ('28.9%','27.3%','−7.30','−14.00','百分点','100.88%','同一批请求'):
+        assert s in txt

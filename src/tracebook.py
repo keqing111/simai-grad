@@ -49,6 +49,7 @@ def trace_page(book):
 
 def cache_page(book):
     d=study('mixedcache')
+    net=d[d.policy.str.startswith('netkv+')]
     r1,r2=[],[]
     for group in cases(d):
         x=group.iloc[0]
@@ -68,7 +69,7 @@ def cache_page(book):
 
 ### 更换路径策略或去掉旧流代价
 
-各列均为 joint+social 相对表头对照的平均代理总时间降幅。前两列改变 NetKV 后接的选路方法，后两列分别隔离联合选择与计入既有流代价的作用。
+各列为 joint+social 相对表头对照的平均代理总时间降幅。前两列改变 NetKV 后接的选路方法。末列相对 joint+rescap 同时加入源网卡和旧流影响，不能单独归因于旧流。
 
 {grid(['来源与配置','NetKV + ARK','NetKV + rescap','两阶段','joint+rescap'],r2)}
 
@@ -76,5 +77,5 @@ def cache_page(book):
 
 加入排队时，外生批量均匀取 1 至 16，队长为均值 4 的泊松变量，迭代耗时按 65 + 10 × 批量 μs 假设。其余组的代理总时间等于网络时间。每组 6 个种子，字节同除 128，未命中时负载 0.65。逐次用 Python 核对单层 NetKV 接收端。
 
-这些结果检验静态候选差异。没有建模动态缓存替换、跨请求反馈、GPU 实测计算和真实首 token 时延。[条件说明](../docs/traces.md)与[配对结果](../results/effects/mixedcache.csv)。
+按 [NetKV 第五节](https://arxiv.org/pdf/2606.03910#page=5)，同源计数最多按 16 条计。{net.n.sum():,} 次选端中，{net.cap_hits.sum():,} 次超过上限，{net.cap_changes.sum():,} 次与当时不封顶的选择不同。没有建模动态缓存反馈或真实首 token 时延。见[条件说明](../docs/traces.md)与[配对结果](../results/effects/mixedcache.csv)。
 """,'dense')

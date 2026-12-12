@@ -30,5 +30,14 @@ def test_filters_memory_and_prices_queue():
     choices=offers(*args)
     assert [(x.dst,x.size,x.penalty_ns) for x in choices]==[(4,3200,1300),(5,1600,4900)]
     assert select(*args,active={}).dst==4
-    assert select(*args,active={a.tier:40}).dst==5
+    assert select(*args,active={a.tier:40}).dst==4
+    assert select(*args,active={a.tier:40},cap=None).dst==5
     assert select([c],64,100,[1,2,3,4],model,active={}) is None
+
+def test_netkv_default_models_saturated_counter_not_an_unbounded_backlog():
+    from src.netkv import Tier,transfer_ns
+    tier=Tier(100,0,500)
+    assert transfer_ns(3200,tier,40)==transfer_ns(3200,tier,16)==4852
+    assert transfer_ns(3200,tier,15)==4596
+    assert transfer_ns(3200,tier,40,cap=None)==10996
+    with pytest.raises(ValueError):transfer_ns(1,tier,2,cap=0)

@@ -115,6 +115,7 @@ def statistics(raw=False):
     from .release import verify as verify_release
     from .interaction import verify as verify_interactions,check_single
     from .factors import verify as verify_factors
+    from .timeline import verify_ark
     from .receipts import read
     verify_published()
     check_fair_bands()
@@ -123,6 +124,7 @@ def statistics(raw=False):
     repeats=repeated_receipts()
     verify_interactions()
     verify_factors()
+    verify_ark()
     if check_single(load('choices'),read('choices'))!=len(groups['choices'].seeds):
         raise ValueError('single candidate coverage')
     if len(assemble())!=96:raise ValueError('decision matrix coverage')

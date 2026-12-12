@@ -73,6 +73,7 @@ python3 -m src.design scale --workers 5
 python3 -m src.design scale2k --workers 2
 python3 -m src.design unscaled16 unscaled64 --workers 10
 python3 -m tools.traces
+python3 tools/build_probe.py --netkv
 python3 -m src.real natural timestamp mixedcache --workers 8
 python3 -m src.evaluate discover refine load shape choices timing fabric scale scale2k unscaled16 unscaled64 natural timestamp mixedcache --raw
 ```

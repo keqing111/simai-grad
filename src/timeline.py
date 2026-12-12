@@ -1,9 +1,33 @@
 """Evidence for the two-leaf QPS 25 ARK comparison. Aggregate active QPs by simulated time."""
 from __future__ import annotations
 import numpy as np
+import pandas as pd
 from .study import ROOT,write_csv
 from .diagnostics import read
 from .baseline import occupancy
+
+
+def reproduce(data):
+    """ARK p.5, §4.2 for 1 QPS, Fig. 2(a,b) annotations for the other points.
+
+    Use lower-is-better reductions (positive). Do not interpolate from the plotted FCT lines.
+    The figure's 20 QPS mean annotation is larger than the 25 QPS value in the caption.
+    """
+    from .review import paper_rows
+    frame=paper_rows(data).reset_index()
+    if set(data.seed)!={20261212} or data.bytes.nunique()!=1:raise ValueError('different request sample')
+    frame['published_mean']=[1.9,12.2,21.7,24.8,28.9,27.3,13.8]
+    frame['published_p95']=[1.2,15.1,26.2,26.5,32.0,34.0,12.4]
+    for k in ('mean','p95'):frame['gap_'+k+'_pp']=frame[k]-frame['published_'+k]
+    frame['nominal_ratio']=frame.qps*8*int(data.bytes.iloc[0])/(1000*400e9)
+    return frame
+
+
+def verify_ark():
+    expected=reproduce(pd.read_csv(ROOT/'results/paper.csv'))
+    pd.testing.assert_frame_equal(expected,pd.read_csv(ROOT/'results/paper_comparison.csv'),
+                                  rtol=1e-10,atol=1e-10)
+    return expected
 
 
 def bins(rows,lo,hi,buckets=200,spines=4):
@@ -48,5 +72,7 @@ if __name__=='__main__':
     pair={p:read(ROOT/'runs/paper'/f's20261212-r25-{p}') for p in ('ecmp','ark')}
     if any(len(t)!=1000 for t in pair.values()):raise ValueError('incomplete QPS=25')
     write_csv(ROOT/'results/paper_spines.csv',aligned(pair))
+    write_csv(ROOT/'results/paper_comparison.csv',reproduce(pd.read_csv(ROOT/'results/paper.csv')).to_dict('records'))
+    print(verify_ark().round(3).to_string(index=False))
     for name,rows in pair.items():
         print(name,occupancy(rows,4))

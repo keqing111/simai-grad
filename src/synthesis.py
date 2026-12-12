@@ -140,3 +140,35 @@ python3 -m tools.reproduce full --workers 4
 
 [逐组清单](../results/index.csv) · [摘要规则](../docs/receipts.md) · [实验表校验和](../results/SHA256SUMS) · [完整复现入口](../tools/reproduce.py)
 """,'dense')
+
+
+def replication_gap(book,df=None):
+    if df is None:
+        from .timeline import verify_ark
+        df=verify_ark()
+    rows=[]
+    for _,r in df.iterrows():
+        rows.append([int(r.qps),percent(r.published_mean),percent(r['mean'],2),us(r.gap_mean_pp),
+                     percent(r.published_p95),percent(r.p95,2),us(r.gap_p95_pp)])
+    avg=df.gap_mean_pp.abs().mean()
+    tail=df.gap_p95_pp.abs().mean()
+    artifact=df[df.qps==30].iloc[0]
+    book.page('复现评价　/　原文与仿真逐点核对','趋势、数值差距与论文图注的矛盾',f"""
+[ARK 图 2 与第四节](https://arxiv.org/pdf/2610.41160#page=5)中的相对变化按下降为正统一符号。1 QPS 取正文，其余读图中标注。差值为本地降幅减去原文降幅，单位为百分点。负值表示本次收益较小。
+
+{grid(['QPS','原文均值','本地均值','差值','原文 P95','本地 P95','差值'],rows)}
+
+### 如何处理相互矛盾的原文信息
+
+图注和正文把 25 QPS 称为改善最大的负载，图 2(a) 却把 20 QPS 的平均 FCT 降幅标为 **28.9%**，高于 25 QPS 的 **27.3%**。P95 的最大标值在 25 QPS，为 34.0%。这里保留图上数字，不根据文字重新排列点位。
+
+### 差距如何解释
+
+七个负载点的平均绝对偏差，平均 FCT 降幅为 **{us(avg)} 个百分点**，P95 降幅为 **{us(tail)} 个百分点**。七点共用同一批请求，以上为描述性汇总。一次接近不能验证整个模型，一次偏离也不足以归因于某个参数。
+
+以本地样本平均载荷乘以 30 QPS，折算为四条 100 Gbit/s 上联总容量的 {percent(100*artifact.nominal_ratio,2)}。它是由目标到达率推得的名义比例。有限窗口内仍可排空，但不能当作稳定运行的瓶颈利用率。
+
+原文使用 AstraSim 的 NS-3 后端。本地用 SimAI 的包级实现，选择 500 ns 传播时间、9,000 B 净荷和 DCQCN。随机数、拥塞反馈、预留释放和峰值采样都可能影响结果。通过后文的释放规则对照，只检验其中一项。
+
+[对应数表](../results/paper_comparison.csv) · [复现设置](../docs/experiment_protocol.md)
+""",'small')

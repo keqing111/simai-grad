@@ -41,3 +41,24 @@ def test_heatmap_same_color_scale_and_labels():
     assert 'ECMP' in labels and 'ARK' in labels and '脊' in labels
     with pytest.raises(ValueError):heatmap(left[:3],left,1.)
     with pytest.raises(ValueError):heatmap(left,-left,1.)
+
+def test_ark_figure_values_and_signed_gaps_distinguish_caption_from_graph():
+    import pandas as pd
+    import pytest
+    from src.timeline import reproduce
+    pairs=[]
+    for q in (1,5,10,15,20,25,30):
+        for p in ('ark','ecmp'):
+            pairs.append(dict(seed=20261212,qps=q,policy=p,scale=1,n=1000,bytes=1_681_393_000_000,
+                              input_sha=str(q),mean_us=80 if p=='ark' else 100,
+                              p95_us=160 if p=='ark' else 200,fallback_count=100))
+    data=pd.DataFrame(pairs)
+    d=reproduce(data).set_index('qps')
+    assert d.loc[20,'published_mean']==28.9 and d.loc[25,'published_mean']==27.3
+    assert d.loc[25,'published_p95']==34
+    assert d.loc[25,'gap_mean_pp']==pytest.approx(-7.3)
+    assert d.loc[25,'gap_p95_pp']==pytest.approx(-14.)
+    assert d.loc[30,'nominal_ratio']==pytest.approx(1.0088358)
+    assert d.loc[1,'published_mean']==1.9
+    with pytest.raises(ValueError):reproduce(data.iloc[1:])
+    with pytest.raises(ValueError):reproduce(data.assign(seed=1))
