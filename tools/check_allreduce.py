@@ -116,3 +116,5 @@ if __name__=='__main__':
         portfolio()
         swaps()
         shards()
+        from src.pair_audit import checked
+        checked()

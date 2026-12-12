@@ -95,3 +95,21 @@ def test_parallel_logs_show_the_measured_unit(tmp_path,capsys):
                          ({'mean_us':1.3,'span_us':2},'mean 1.300 us')]:
         parallel([(1,)],lambda _:record,1,tmp_path/'check.csv')
         assert label in capsys.readouterr().out
+
+
+def test_trace_excerpt_rejects_changed_clock_or_volume():
+    from src.pair_example import selected,example,check
+    from src.pair import TABLE,OUT
+    from src.pair_chapter import timing_chart
+    import pandas as pd
+    from xml.etree.ElementTree import fromstring
+    d=pd.read_csv(TABLE).query("scope=='pair'")
+    ref=selected(d)
+    clocks=example(d)
+    base=pd.read_csv(OUT/'portfolio_examples.csv')
+    original=base[(base.mapping=='auto')&(base['count']==32)].sort_values('step')
+    assert fromstring(timing_chart(clocks)).tag.endswith('svg')
+    for k in ('start_ns','last_start_ns','end_ns','early','early_bytes','qps'):
+        bad=clocks.copy()
+        bad.loc[2,k]+=1
+        with pytest.raises(ValueError):check(bad,ref,original)

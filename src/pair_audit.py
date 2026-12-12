@@ -4,6 +4,7 @@ import argparse
 import numpy as np
 import pandas as pd
 from .pair import TABLE,OUT,GROUPS,KEYS,design,references,sample
+from .pair_example import example
 from .study import write_csv
 
 COMPARISONS=OUT/'pair_contrasts.csv'
@@ -86,6 +87,7 @@ def tables(local):
 def checked(write=False,raw=False):
     d=pd.read_csv(TABLE)
     local=validate(d,raw)
+    example(local,write=write,raw=raw)
     print('local',len(local),'distinct',len(local.drop_duplicates(SIGNATURE)),
           'early exchanges',local.early.sum(),'prefix QPs',local.prefix.sum(),
           'QPs',local.qps.sum(),'observed',local.checked.sum(),'bytes',local.bytes.sum())
