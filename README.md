@@ -14,6 +14,8 @@
 
 复算汇总表可执行 `python3 -m src.layout_audit --suites confirm`。按步骤生成双叶标定和独立验证的原始轨迹后可加 `--raw`，并用 `python3 -m src.layout_view` 重建逐轮页面。
 
+**更严格的同类对照**　[四组消融](docs/layout_controls.md)发现无约束随机排列的八个估值经常全平。另取 16 个全体降速布局，在同一类别内洗牌分片。等距换位比[同类随机八次择优](docs/shards_control.md)平均缩短 1.54%，16 个布局均胜出。固定类别和首分片时，等距换位有 15 个布局达到[整数下界](docs/layout_oracle.md)。该下界只覆盖所用上联模型。[分片置换与已有工作的区别](docs/layout_related.md)另列最接近的先例和仍未覆盖的条件。
+
 ## 不同机制的独立比较
 
 各条实验线分别选用作业时间、集合操作完成时间或传输完成时间。不同任务的百分比不能直接合并。扩展实验单列于 [results/diversity](results/diversity)，不计入下方 KV 实验的运行总数。
