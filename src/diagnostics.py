@@ -124,7 +124,7 @@ def score(state,path,size,policy,left):
     return max(times),0. if method=='self' else repeated if method=='repeat' else sum(impacts.values())
 
 
-def replay(work,rows,topo,policy):
+def replay(work,rows,topo,policy,decision_hook=None):
     """Check minimum primary score only. Equal-cost tie breaks are deliberately accepted."""
     s=Active(topo)
     members=s.owners
@@ -181,6 +181,9 @@ def replay(work,rows,topo,policy):
             best=min(sum(score(s,p,sz,policy,left))+q for p,sz,q in plans)
             if sum(chosen)+row['penalty_ns']>best+.001:raise ValueError('not a minimum')
             data['checked']+=1
+        if decision_hook is not None:
+            # No selected flow's completion time is passed to the hook.
+            decision_hook(n,s,t,src,candidates,d,k)
         s.accept(row,path)
     return data
 

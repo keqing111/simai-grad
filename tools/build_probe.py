@@ -12,8 +12,9 @@ cli=argparse.ArgumentParser()
 mode=cli.add_mutually_exclusive_group()
 mode.add_argument('--mixed',action='store_true')
 mode.add_argument('--comparison',action='store_true')
+mode.add_argument('--step',action='store_true')
 opt=cli.parse_args()
-variant='mixed' if opt.mixed else 'comparison' if opt.comparison else 'observer'
+variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
 dest=root/'build'/variant
 dest.mkdir(parents=True,exist_ok=True)
@@ -31,7 +32,25 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.comparison:
+if opt.step:
+    # Match two complete histories and change only the last admission rule.
+    # Neither of the base methods has an ARK reservation owner to release.
+    routing='bool change_last=false;\n'+routing
+    hook='    auto split=policy.find('
+    routing=once(routing,hook,'''    change_last=policy.rfind("step-",0)==0;
+    check(change_last || policy.rfind("base-",0)==0,"step needs prefix");
+    policy=policy.substr(5);
+    check((policy=="count" || policy=="rack+social") && !lag && !service && !latency,
+          "unsupported history");
+'''+hook)
+    hook='    pick_port(f,choose(f));'
+    routing=once(routing,hook,'''    if(change_last && size_t(id)+1==flows.size()) {
+        check(f.job<0,"no stage dependencies");
+        if(policy=="count") policy="rescap";
+        else receiver="joint";
+    }
+'''+hook)
+elif opt.comparison:
     hook='    check(receiver=="first" ||'
     routing=once(routing,hook,'''    if(policy.size()>4 && policy.substr(policy.size()-4)=="_ack") {
         explicit_ack=true;

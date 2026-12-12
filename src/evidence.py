@@ -6,7 +6,7 @@ import pandas as pd
 from .study import ROOT,write_csv,sha
 from .evaluate import groups,load,effect_table
 from .extras import mixed_effects,check_keys
-from . import mixed,probe
+from . import mixed,probe,step
 from .neighbors import parity
 
 BASE=ROOT/'results'
@@ -16,7 +16,7 @@ PILOTS={'pilot_collectives':24,'pilot_incast':24,'pilot_stagger':18,'pilot_topol
 def expected():
     sizes={name:len(g.specs)*len(g.seeds)*len(g.policies) for name,g in groups.items()}
     return {**PILOTS,'pilot_ark':30,'paper':14,**sizes,'probe':len(probe.scenarios)*len(probe.policies)*len(probe.seeds),
-            'mixed':len(mixed.items())}
+            'mixed':len(mixed.items()),'step':len(step.items())}
 
 
 def verify(row,folder=BASE):
@@ -93,6 +93,10 @@ def statistics():
     mix=pd.read_csv(BASE/'mixed.csv')
     check_keys(mix,mixed.items())
     n+=compare_effects('mixed',mixed_effects(mix))
+    single=pd.read_csv(BASE/'step.csv')
+    check_keys(single,step.items())
+    pd.testing.assert_frame_equal(pd.DataFrame(step.deltas(single)),pd.read_csv(BASE/'step_deltas.csv'),
+                                  rtol=1e-10,atol=1e-10)
     if parity(raw=False)!=24:raise ValueError('expected 24 repeated control cells')
     print('Matched effects',n,'| identical repeated controls 24')
     return n

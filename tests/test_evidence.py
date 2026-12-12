@@ -46,4 +46,5 @@ def test_every_experiment_has_a_distinct_audit_entry():
     assert expected()['primary']==336
     assert expected()['neighbors']==144
     assert expected()['mixed']==192
+    assert expected()['step']==192
     assert sum(expected()[k] for k in expected() if k.startswith('pilot') or k=='solo')==133
