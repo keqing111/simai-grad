@@ -16,6 +16,7 @@ mode.add_argument('--step',action='store_true')
 mode.add_argument('--fair',action='store_true')
 mode.add_argument('--release',action='store_true')
 mode.add_argument('--netkv',action='store_true')
+mode.add_argument('--fanout',action='store_true')
 opt=cli.parse_args()
 variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
@@ -35,7 +36,23 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.netkv:
+if opt.fanout:
+    replay=(scratch/'replay.h').read_text()
+    replay=once(replay,'    #include "routing.h"', '    #include "routing.h"\n'+
+                (root/'src/fanout.inc').read_text())
+    replay=once(replay,'init_policy(argc,argv);','check(argc==8,"issue depth required"); init_policy(7,argv);')
+    def section(text,start,stop,body):
+        left=text.index(start)
+        right=text.index(stop,left)
+        return text[:left]+body+text[right:]
+    replay=section(replay,'        if(f.job>=0 && --stages','        if(--remaining',
+                   '        fanout_done(id);\n')
+    replay=section(replay,'            if(f.job>=0) {','        remaining=flows.size();',
+                   '        }\n        check(input.eof() && !flows.empty(),"empty traffic");\n')
+    replay=section(replay,'        for(const auto& x:flows) if(!x.step)','        Simulator::Run();',
+                   '        fanout_init(std::stoi(argv[7]));\n')
+    (dest/'replay.h').write_text(replay)
+elif opt.netkv:
     # NetKV §V.C. Apply the default cap to the estimator only.
     # The actual link state and the flow counters used for routing are not clipped.
     routing=once(routing,'if(receiver=="netkv") score+=load(tx(f.src),d.size,"count");',
