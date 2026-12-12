@@ -39,6 +39,7 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 
 ## 研究资料
 
+- [硕士论文六章结构、两项贡献与答辩证据](docs/thesis.md)
 - [选题依据与实验设计 PDF](reports/proposal.pdf)和[在线可读版](reports/proposal.md)
 - [文献地图与备选方向](docs/literature.md)和 [37 条 BibTeX](papers/references.bib)
 - [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)

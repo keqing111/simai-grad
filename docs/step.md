@@ -33,3 +33,18 @@ python3 -m pytest -q checks/step_tests.py tests/test_step.py
 python3 -m src.step --workers 3
 python3 -m src.step --verify-only
 ~~~
+
+## 逐动作解释
+
+将这 96 个决策时刻的选择逐个展开。固定目的端有 4 个脊，联合选择有 4 个接收端和 4 个脊，共检验 48 × 4 + 48 × 16 = 960 个可行动作。全部候选都有决策前评分，每组实际测量原规则和新规则所选的两个动作。这两次选择有可能相同。其他格子没有包级对照结果。
+
+[动作列表](../results/alternatives.csv)的四个资源依次为源端网卡、源叶上联、目的叶下联、接收网卡。每列 n 后缀为接纳前的在途数，ns 后缀为估计服务时间。own_ns 为计入决策的资源最大时间，external_ns 为按流去重的旧流代价，score_ns 为二者相加。固定端的 rescap 只取中间两段，不计对旧流的额外影响。repeat_ns 额外保留把四段重复计价后的旧流延迟，供联合组核对。control 指原动作，minimum 包括所有得分并列最低的动作。
+
+~~~bash
+# 需要 primary 原始轨迹，只做决策前状态重建
+python3 -m src.cases --collect
+# 只需要已发布的 alternatives、step、step_deltas 三张表
+python3 -m src.cases
+~~~
+
+最后一条命令生成 reports/decisions.html。离线界面可以切换原规则和新规则格子，看某次联合选择为何更换接收端。对预测方向与实测方向相反的情形，也保留相同的四段细目与节省量。

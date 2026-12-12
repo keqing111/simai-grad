@@ -86,8 +86,10 @@ def compare_effects(tag,records):
 def statistics():
     from .fidelity import verify_published
     from .fair import validate as check_fair_bands
+    from .cases import assemble
     verify_published()
     check_fair_bands()
+    if len(assemble())!=96:raise ValueError('decision matrix coverage')
     n=0
     for tag in groups:
         f=load(tag)

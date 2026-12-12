@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>单次决策回放 · 跨机架 KV 传输</title>
+<style>
+:root{--ink:#102f41;--muted:#526878;--line:#d6e3e6;--accent:#006e65;--paper:#fff;--warn:#9c3d1e;--blue:#295d96;--bg:#f1f5f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.6;font-size:14px;font-variant-numeric:tabular-nums}
+header{color:white;background:#103348}
+.wrap{margin:auto;max-width:1180px;padding:0 28px}
+header .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between;padding-top:23px;padding-bottom:24px}
+.tag,.step{font-weight:700;font-size:12px;letter-spacing:.1em;color:#007269}
+.tag{color:#84daca}h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3.4vw,32px);line-height:1.35;margin:5px 0}h2{font-size:18px;line-height:1.5}h3{font-size:15px}header p{color:#d4e1e9;font-size:13px}
+header strong{display:block;font-size:23px;color:#e1fffb}.index{text-align:right;flex:none}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #aabfc8;border-radius:7px;cursor:pointer;padding:7px 10px;max-width:100%;font-weight:600}
+button:hover{border-color:#00605d;box-shadow:0 0 0 1px #00605d}button:disabled{cursor:default;color:var(--muted)}
+button:focus-visible,select:focus-visible{outline:3px solid #d57d18;outline-offset:2px}
+nav{display:grid;grid-template-columns:1.35fr 1fr 1.36fr auto;align-items:end;gap:14px;margin:18px 0}
+label,small,.muted{color:var(--muted);font-size:13px}label select{color:var(--ink);display:block;width:100%;font-size:14px;margin-top:4px}
+.arrows{display:flex;gap:5px}#seq{min-width:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 18px;border:1px solid var(--line);border-radius:9px;background:#e8f0f1;padding:11px 17px;margin-bottom:14px}
+.meta span{font-size:13px}#input b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+#matrix{display:grid;grid-template-columns:70px repeat(4,minmax(0,1fr));gap:6px;align-items:stretch;margin:10px 0 14px}
+#matrix button{height:58px;font-size:15px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:4px 1px;font-feature-settings:"tnum"}
+#matrix button:hover{box-shadow:0 0 0 2px #146f68}
+#matrix button span{font-size:11px;font-weight:600;min-height:14px;margin-top:4px}
+#matrix button[aria-pressed=true]{outline:2px solid #16354a;outline-offset:1px}
+#matrix .base{border:2px dashed var(--blue)}
+#matrix .chosen{background:#006f67!important;color:white}
+#matrix .head{font-size:13px;font-weight:600;align-self:center;text-align:center}
+#matrix .head small{display:block;font-weight:400;font-size:11px}
+#matrix .low{background:#e5f3f0;color:#095145}#matrix .mid{background:#e9f0f4}#matrix .high{background:#f6ede8;color:#783a1e}
+.hint{padding:10px 12px;font-size:13px;background:#f2f6f8;border-radius:7px}
+.mini{display:flex;gap:8px;margin:12px 0 0}.mini button{font-size:13px;padding:6px 12px}
+.parts{display:flex;align-items:start;justify-content:space-between;gap:12px}
+#cost{font-size:23px;color:var(--accent);white-space:nowrap}
+#links{margin:13px 0 2px}
+.link{display:grid;grid-template-columns:76px 1fr 84px 52px;align-items:center;gap:9px;min-height:37px;font-size:13px}
+.track{background:#e6eef1;border-radius:4px;overflow:hidden}.line{background:#287a79;height:10px;border-radius:4px}
+.link.off .line{background:#afbdc5}
+.link.off{color:#647780}.num{text-align:right}
+#breakdown{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#breakdown p{margin-top:7px}
+#actual{margin-top:14px}.results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.tile{background:#f4f7f8;padding:10px 15px;border-radius:8px}
+.tile div{font-size:22px;margin-top:1px;font-weight:700}.tile i{font-size:12px;font-weight:500;font-style:normal}
+.pos{color:var(--accent)}.neg{color:var(--warn)}#caution{border-left:3px solid #497486;padding-left:12px}
+footer{margin:16px 0 28px;color:var(--muted);font-size:13px}
+details summary{cursor:pointer;font-weight:700;color:var(--ink)}details p{margin-top:7px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}nav{grid-template-columns:1fr 1fr}.results{grid-template-columns:repeat(2,1fr)}.arrows button{flex:1}.wrap{padding-left:16px;padding-right:16px}#matrix{grid-template-columns:67px repeat(4,minmax(0,1fr))}}
+@media(max-width:540px){.wrap{padding-left:11px;padding-right:11px}.card{padding:13px}.index{display:none}header .wrap{padding-top:15px;padding-bottom:15px}header p{font-size:12px}nav{gap:8px;margin:12px 0}label select,.arrows button{font-size:13px;padding:7px 5px}.meta{padding:8px 10px;gap:4px 9px}
+#matrix{grid-template-columns:50px repeat(4,minmax(0,1fr));gap:4px}#matrix button{height:53px;font-size:12px}#matrix button span,#matrix .head small{font-size:10px}
+#matrix .head{font-size:12px}.link{grid-template-columns:67px 1fr 72px 40px;font-size:12px;gap:5px;min-height:32px}.parts{gap:5px;flex-wrap:wrap}#cost{font-size:18px}.tile{padding:8px}.tile div{font-size:17px}.results{gap:6px}.tile small{font-size:12px}h2{font-size:16px}.arrows{gap:6px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div><div class="tag">SIMAI　/　跨机架 KV 传输</div>
+<h1>同一段历史，换一次调度决定</h1>
+<p>最后一个请求到达前，两次运行完全同步。选定最后一个动作后停止注入，等在途流全部完成。</p></div>
+<div class="index"><strong>96 对重放</strong>12 个种子 × 4 个时段 × 2 种决策</div></div>
+</header>
+<main class="wrap">
+<nav aria-label="选择干预场景">
+<label>决策范围<select id="history"><option value="rack+social">联合选端和选路</option><option value="count">固定目的端选路</option></select></label>
+<label>实测结果<select id="filter"><option value="any">全部</option><option value="win">合计时间缩短</option><option value="loss">合计时间延长</option><option value="trade">新流快、合计慢</option></select></label>
+<label>种子和时段<select id="seq"></select></label>
+<div class="arrows"><button id="prev" type="button" aria-label="上一个场景">← 上一例</button><button id="next" type="button" aria-label="下一个场景">下一例 →</button></div>
+</nav>
+<div id="input" class="meta" aria-live="polite"></div>
+<div class="grid">
+<section class="card">
+<div class="step">01　决策时可见的信息</div>
+<h2>每个候选动作的预计代价</h2>
+<p class="muted" id="actionLabel"></p>
+<div id="matrix" aria-label="候选动作评分矩阵"></div>
+<div class="hint" id="rule"></div>
+<div class="mini"><button id="ctrl">查看原选择</button><button id="alt">查看新选择</button></div>
+</section>
+<section class="card" aria-live="polite">
+<div class="parts"><div><div class="step">02　拆解所选动作</div><h2 id="route"></h2></div><strong id="cost"></strong></div>
+<div id="links"></div>
+<p class="muted">每行显示该资源的估计耗时和已登记流数。柱长按当前动作的最长时间归一化。</p>
+<div id="breakdown"></div>
+</section>
+</div>
+<section class="card" id="actual">
+<div class="step">03　两次实际的包级仿真</div>
+<h2 id="changes"></h2>
+<div class="results" aria-live="polite">
+<div class="tile"><small id="forecastLabel">预期节省</small><div id="forecast"></div></div>
+<div class="tile"><small>新流节省</small><div id="own"></div></div>
+<div class="tile"><small>所有旧流合计节省</small><div id="old"></div></div>
+<div class="tile"><small>新旧流合计节省</small><div id="total"></div></div>
+</div>
+<p id="caution"></p>
+</section>
+<footer><details><summary>怎样选取时刻和解读结果</summary>
+<p>每种历史的 1,536 个请求按顺序分为四段，取每段中点起第一个新规则预计能节省超过 1 ns 的请求，没有则取段尾。筛选依据不含未来完成时刻。这批样本偏向策略有分歧的场景，不能代表随机到达的平均收益。一个种子的四个样本共享前缀。</p>
+<p>选择矩阵只给出估计代价。只有左侧标出的两种动作进入实际对照。下方节省量按“原动作时间减新动作时间”计算，正数节省时间，负数增加等待。旧流只计最后一次决策时尚未完成的部分。数值四舍五入，显示为零的项可能仍有很小差异。</p>
+<p>64 端点、每叶 8 个端点、4 脊、100 Gbit/s、负载 0.65，字节量和间隔同除 128。仿真时间不含模型计算，预测也不读取实际队列长度、ACK 字节进度或未来流量。</p></details></footer>
+</main>
+<script type="application/json" id="data">__CASES__</script>
+<script>
+"use strict";
+const $=k=>document.getElementById(k);
+const all=JSON.parse($('data').textContent);
+const filters={any:d=>true,win:d=>d.total>0,loss:d=>d.total<0,trade:d=>d.own>0&&d.total<0};
+let subset=[],d=null;
+const us=ns=>(ns/1000).toFixed(2);
+const destination=x=>'D'+x.dst+' 经脊 '+x.path;
+const joint=()=>d.method==='joint+social';
+function selectSet(){
+ const group=all.filter(x=>x.history===$('history').value);
+ for(const o of $('filter').options){
+  if(!o.dataset.title)o.dataset.title=o.text;
+  const n=group.filter(filters[o.value]).length;
+  o.text=o.dataset.title+' · '+n;
+  o.disabled=n===0;
+ }
+ if($('filter').selectedOptions[0].disabled)$('filter').value='any';
+ subset=group.filter(filters[$('filter').value]);
+ $('seq').replaceChildren(...subset.map((x,i)=>new Option(x.seed+' · 第 '+(x.window+1)+' 段',i)));
+ for(const k of ['prev','next'])$(k).disabled=subset.length<2;
+ show(0);
+}
+function show(n){
+ const i=(n+subset.length)%subset.length;
+ $('seq').value=String(i);
+ d=subset[i];
+ const v=[['样本',(i+1)+' / '+subset.length],['请求序号',d.id+1],['时刻',us(d.ready_ns)+' μs'],['发送端','P'+d.src],['净荷',(d.bytes/1048576).toFixed(2)+' MiB'],['尚未完成',d.alive+' 条流']];
+ $('input').innerHTML=v.map(([k,x])=>'<span>'+k+'　<b>'+x+'</b></span>').join('');
+ $('actionLabel').textContent='按行看接收端，按列看脊交换机，单位 μs。点击格子查看明细。';
+ const m=$('matrix');m.replaceChildren();
+ const h=text=>{let el=document.createElement('div');el.className='head';el.innerHTML=text;m.append(el)};
+ h('接收端');for(let k=0;k<4;k++)h('脊 '+k);
+ const costs=d.options.map(x=>x.score_ns),min=Math.min(...costs),span=Math.max(...costs)-min||1;
+ d.options.forEach((x,j)=>{
+  if(x.path===0)h('D'+x.dst+'<small>叶 '+Math.floor(x.dst/8)+'</small>');
+  let btn=document.createElement('button');btn.type='button';
+  const rank=(x.score_ns-min)/span;
+  btn.className=rank<.25?'low':rank<.7?'mid':'high';
+  let title=x.minimum?'同分最低':'';
+  if(j===d.base){btn.classList.add('base');title='原选择'}
+  if(j===d.chosen){btn.classList.add('chosen');title=j===d.base?'两者相同':'新选择'}
+  const p=us(x.score_ns);
+  btn.innerHTML=p+'<span>'+title+'</span>';
+  btn.setAttribute('aria-label',destination(x)+'，预计 '+p+' 微秒，'+title);
+  btn.onclick=()=>detail(j);m.append(btn);
+ });
+ $('rule').textContent=joint()?'原规则先按接收网卡和机架的在途数选端，再选路。新规则在所有端点和路径组合中一起比较。格子按同一套联合代价计分。':'原规则按上、下联的在途数选路。新规则看截断后的估计剩余需求。格子按新规则计分，接收端固定。';
+ $('changes').textContent=destination(d.options[d.base])+'　→　'+destination(d.options[d.chosen]);
+ $('forecastLabel').textContent=joint()?'预期合计节省':'预期新流节省';
+ for(const k of ['forecast','own','old','total']){
+   const val=d[k],a=$(k);
+   a.className=val>0?'pos':val<0?'neg':'';
+   a.innerHTML=(val>0?'+':'')+val.toFixed(2).replace('-','−')+' <i>μs</i>';
+ }
+ const msg=d.own>0&&d.total<0?'新流加速，但其他流付出了更多等待。':d.own<0&&d.total>0?'新流自身变慢，其他流节省的时间更多。':d.total<0?'这个例子中，改动增加了总等待时间。':d.total>0?'这个例子中，改动减少了总等待时间。':'两次运行的合计时间相同。';
+ $('caution').textContent=msg+' 正数表示节省，负数表示增加等待。矩阵中其余动作没有实测结果。';
+ detail(d.chosen);
+}
+function detail(idx){
+ const x=d.options[idx];
+ [...$('matrix').querySelectorAll('button')].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===idx)));
+ $('route').textContent=destination(x);
+ $('cost').textContent=us(x.score_ns)+' μs';
+ const labels=[['tx','源端网卡'],['up','源叶上联'],['down','目的下联'],['rx','接收网卡']];
+ const max=Math.max(...labels.map(([k])=>x[k+'_ns']));
+ $('links').innerHTML=labels.map(([k,n])=>{
+  const off=!joint()&&(k==='tx'||k==='rx'),v=x[k+'_ns'],width=100*v/max;
+  return '<div class="link'+(off?' off':'')+'"><span>'+n+'</span><div class="track"><div class="line" style="width:'+width+'%"></div></div><div class="num">'+us(v)+' μs</div><div class="num">'+x[k+'_n']+' 流</div></div>';
+ }).join('');
+ const note=idx===d.base||idx===d.chosen?'下方有该动作的包级实测结果。':'这个候选只参与打分，没有单独做包级重放。';
+ const formula=joint()?'四段最大值 '+us(x.own_ns)+' + 旧流影响 '+us(x.external_ns)+' μs':'两段最大值 '+us(x.own_ns)+' μs';
+ const extra=joint()?'按流编号去重后涉及 '+x.shared+' 条旧流。逐段重复累加会得到 '+us(x.repeat_ns)+' μs。':'两侧网卡不随路径改变，灰色项不参与比较。只取两段中间链路的最大值。';
+ $('breakdown').innerHTML='<h3>'+formula+'</h3><p>'+extra+'</p><p class="muted">'+note+'</p>';
+}
+$('history').onchange=selectSet;$('filter').onchange=selectSet;
+$('seq').onchange=()=>show(+$('seq').value);
+$('prev').onclick=()=>show(+$('seq').value-1);
+$('next').onclick=()=>show(+$('seq').value+1);
+$('ctrl').onclick=()=>detail(d.base);$('alt').onclick=()=>detail(d.chosen);
+selectSet();
+</script>
+</body>
+</html>
