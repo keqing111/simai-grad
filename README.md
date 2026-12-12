@@ -4,9 +4,13 @@
 
 ## 当前重点 · 异构上联下的 AllReduce
 
+[21 页图文报告（PDF）](reports/layout.pdf) · [可在线阅读的 Markdown](reports/layout.md) · [128 端点逐轮交互页](reports/layout.html) · [固定复验规则](docs/layout_protocol.md)
+
+报告以两项相关机制为主线。第 3–5 页给出归约语义、机架配对和换位方法，第 6–15 页用强对照、反例和规模实验检验收益与成本，第 16–17 页检查取消全局同步后能否保留收益，第 18–19 页独立复现论文作者的仿真，第 20–21 页列出适用边界与复核入口。
+
 固定同一个递归折半与倍增算法，让在不同脊方向上降速的机架尽可能避开早期的大消息交换。四个独立分片可以使用不同的机架顺序，分散无法避开的冲突。两端机架的慢上联方向不同时，共同可用的健康路径从三条减至两条。研究面向启动前已知的链路速率，暂不计故障定位、分发计划及计算代价。
 
-[128 端点的离线逐轮复验](reports/layout.html)含正反案例和原始时间。下载后可直接用浏览器打开。[事先固定的比较规则](docs/layout_protocol.md)及[已有工作与适配边界](docs/hetero_prior.md)给出测量方法。每端点 4 MiB，在 32 个机架中分别随机选 4、16、24、32 个，使每个受影响机架的一条 100 Gbit/s 上联降至 25 Gbit/s。每档 12 个配对种子。下列比较都将消息在两端同时健康的路径间等分。
+逐轮交互页含正反案例和原始时间，下载后可直接用浏览器打开。[事先固定的比较规则](docs/layout_protocol.md)及[已有工作与适配边界](docs/hetero_prior.md)给出测量方法。每端点 4 MiB，在 32 个机架中分别随机选 4、16、24、32 个，使每个受影响机架的一条 100 Gbit/s 上联降至 25 Gbit/s。每档 12 个配对种子。下列比较都将消息在两端同时健康的路径间等分。
 
 - 半数机架降速时，统一选序比原序缩短 16.88%，比近邻重排适配版缩短 14.91%，比从八组分片随机排列中择优缩短 11.89%。
 - 所有机架降速时，逐分片换位在统一选序基础上再缩短 5.48%，11 胜 1 平。24 个机架降速时平均延长 0.09%，其中 11 平 1 负。不同档位的百分比不能相加。
@@ -55,7 +59,9 @@
 
 ## 论文作者提供的 SimAI 复现
 
-[MCCL 单集合实验](docs/mccl.md)沿用论文作者的公开分支和预生成 XML，与上述模拟器分开构建。E1–E3 共 70 次本地测量与作者参考表逐纳秒一致。另做 18 次交叉对照，单条慢上联的位置发生变化、继续沿用旧优化计划时，AllGather 和 AllToAll 耗时均增至原来的约 8 倍。交换 FIFO 和 LIFO 后，12 对模拟完成时间不变。
+[MCCL 作者实验](docs/mccl.md)沿用论文作者的公开分支和预生成 XML，与上述模拟器分开构建。E1–E4 共 78 次本地测量与作者参考表逐纳秒一致。E4 在 128 个模拟 GPU 上运行一个流水段，按作者公式重构的批次时间在健康状态为 18.663 秒，单条跨机上联降速时为 102.819 秒。该组只用了 NCCL 等效计划，没有训练加速对照。
+
+在 16 个模拟 GPU 的单集合场景另做 18 次交叉对照，单条慢上联的位置发生变化、继续沿用旧优化计划时，AllGather 和 AllToAll 耗时均增至原来的约 8 倍。交换 FIFO 和 LIFO 后，12 对模拟完成时间不变。
 
 [40 次扩展回放](docs/rails_protocol.md)测试了在两台各 8 卡的对称网络上，能否通过[重标通信角色与数据偏移](docs/rail_xml.md)让已有计划适配新的降速位置。七个位置中，AllGather 和 AllToAll 对错位计划的平均耗时降幅为 87.42% 和 87.54%，对健康网络计划的降幅为 85.92% 和 85.94%。[逐消息复核](docs/rail_fct.md)显示，重标记降低了慢出口承担的跨机流量，集合内总传输量和 QP 数不变。不能由此推断任意故障下的在线训练收益。
 
@@ -88,7 +94,24 @@
 
 [单次决策交互页](reports/decisions.html)从 192 次回放重建 96 对干预，只替换最后一次选择，之后不再注入流量。48 个固定接收端的选路时刻中有 10 次新请求更快但整体累计耗时增加，联合选择组有 3 次。时刻根据决策前的预测优势选取，不能把比例外推到随机请求。详见[配对方法](docs/step.md)。
 
-## 准备
+## 离线核验主报告
+
+安装 Python 依赖后，在研究分支的根目录执行。下面的命令只需要公开结果表和代码，无需构建 SimAI、下载请求轨迹或保留本地仿真缓存。最后一条命令会重新生成报告正文及五张图。
+
+~~~bash
+python3 -m pip install -r requirements.txt
+python3 -m tools.check_allreduce
+python3 -m src.layout_planner
+python3 -m src.rail_fct
+python3 -m src.rails
+python3 -m src.mccl_tables
+python3 -m pytest -q tests/test_layout_book.py tests/test_pair.py tests/test_rail_report.py tests/test_mccl_tables.py
+python3 -m src.layout_book
+~~~
+
+要生成 PDF，再安装 requirements-report.txt 并运行文末的字体准备和排版命令。全套测试中含真实调用包级仿真器的集成测试，须先完成下面的编译和样例检查。
+
+## 准备包级仿真环境
 
 适用于 Linux、Python 3.10+、GCC 11、CMake、Ninja。模拟网络无需 GPU。将已初始化子模块的 SimAI 放在本项目的相邻目录，或通过 SIMAI_SOURCE 指定其绝对路径。
 
@@ -99,7 +122,7 @@ git -C ../SimAI-clean submodule update --init SimCCL ns-3-alibabacloud
 python3 -m pip install -r requirements.txt
 JOBS=4 ./tools/build.sh
 ./tools/native_smoke.sh
-python3 -m pytest -q
+python3 -m pytest -q tests
 ```
 
 如果已有对应 SimAI 源码，从安装 Python 包开始即可。构建只在本项目内写入 build 和 bin。原生 8 卡样例的字节核对见[验证记录](docs/native-smoke.md)。回放入口沿用 SimAI 的 sim_send、SendFlow、RDMA、交换机、QP 完成事件。研究脚本负责生成输入和读取结果。修正及内存配置见 tools/patch.py 和 tools/compat.py，使用单个顺序事件队列，跨实验并发。
@@ -167,5 +190,6 @@ python3 -m src.explorer --tags primary dev pilot_ark --name explorer.html
 ```bash
 python3 -m pip install -r requirements-report.txt
 python3 tools/fonts.py
+python3 -m src.layout_book --pdf
 python3 -m src.review --pdf
 ```

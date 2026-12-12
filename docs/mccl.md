@@ -9,8 +9,9 @@
 | [E1](../results/mccl/equiv.csv) | 32 | 32 | 关闭流水分块后，原生与等效 XML 的 16 对运行结果全部相等 |
 | [E2](../results/mccl/single.csv) | 16 | 16 | 使用默认流水分块，逐项匹配固定 NCCL 等效 XML |
 | [E3](../results/mccl/mccl.csv) | 22 | 22 | 两种集合操作，健康时两种计划，三种降速时各有三种计划 |
+| [E4](../results/mccl/e2e.csv) | 8 | 8 | DeepSeek-671B 工作负载，Transformer 和梯度片段分别在四种状态下执行 |
 
-E1 只比较模拟器内部两条执行路径，E2 恢复流水语义后须用自己的参考表。E3 的健康 MCCL AllGather 有 48 字节整除差异，保留原输入。表中时间均为模拟时钟。没有把运行脚本的墙钟耗时当成通信耗时。
+四组共 78 次，最大绝对差为 0 ns。E1 只比较模拟器内部两条执行路径，E2 恢复流水语义后须用自己的参考表。E3 的健康 MCCL AllGather 有 48 字节整除差异，保留原输入。表中时间均为模拟时钟。没有把运行脚本的墙钟耗时当成通信耗时。
 
 ### E3 的故障匹配有多少价值
 
@@ -28,6 +29,19 @@ E1 只比较模拟器内部两条执行路径，E2 恢复流水语义后须用�
 | AllToAll | Fail3 | 304.527 | 456.513 | 109.318 | 76.05% |
 
 Fail1 是机内互连降速，Fail2 是跨机上联从 400 降至 50 Gbit/s。Fail3 的两段速率与时延见[原始拓扑核对](mccl_plan.md#故障究竟落在哪里)。Fail1 的 AllToAll 匹配方案比健康 MCCL 计划快，但比 NCCL 等效 XML 慢 271 纳秒，不能说三类退化中都战胜了 NCCL。
+
+### E4 的训练片段验证
+
+每次模拟 16 台服务器、共 128 个 GPU 上的一个流水段。作者的全局并行配置为 2,048 个 GPU，分 16 个流水段。四个故障条件均使用 NCCL 等效 XML。每次 Transformer 片段应有 6 个 XML 计划匹配，每次梯度片段应有 130 个。按组号、通信组、文件和出现次数复核，共 544 次匹配全部通过。[原始表](../results/mccl/e2e.csv)记录八次独立仿真的纳秒结果及作者参考值。
+
+| 状态 | Transformer / ms | 梯度 / ms | 按作者公式重构的批次时间 / s | 对健康耗时比 |
+|---|---:|---:|---:|---:|
+| 健康 | 48.448 | 59.443 | 18.663 | 1.000 |
+| Fail1 | 48.454 | 86.942 | 18.693 | 1.002 |
+| Fail2 | 266.874 | 339.680 | 102.819 | 5.509 |
+| Fail3 | 257.022 | 756.403 | 99.453 | 5.329 |
+
+[批次计算](../results/mccl/batches.csv)先将每个 Transformer 片段的纳秒时间乘 384，再加一次梯度片段的纳秒时间，最后换算为秒。Fail3 的梯度片段最慢，但按这个权重计算，Fail2 的批次耗时最高。不能只看梯度同步时间推断批次表现。这项复现未同时模拟全部 2,048 个 GPU，未提供 MCCL 或机架重排方案的训练加速证据。
 
 ## 移动故障，不动原计划
 
@@ -82,10 +96,11 @@ python3 -m src.rail_fct --raw --write
 python3 -m src.mccl e2e --run --jobs 1
 # 再核对本地运行记录，不启动新的模拟
 python3 -m src.mccl equiv single mccl transfer e2e
+python3 -m src.mccl_tables --write
 python3 -m src.rails --raw
 python3 -m src.rail_fct --raw
 ~~~
 
 首次运行会写到 runs/mccl 下，之后检查已有文件。测量须得到 0 退出码、唯一的模拟结束时刻和对应的 XML 命中记录。脚本在自定义计划回退时直接报错。
 
-在只保留已发布表格的副本中，执行 `python3 -m src.rails` 重算各位置对照，执行 `python3 -m src.rail_fct` 检查逐次摘要与说明文档。这两条命令都不会启动仿真。
+在只保留已发布表格的副本中，执行 `python3 -m src.mccl_tables` 重算[服务顺序与位置](../results/mccl/placement.csv)、[匹配计划降幅](../results/mccl/plans.csv)及 E4 的批次汇总。执行 `python3 -m src.rails` 重算各位置对照，执行 `python3 -m src.rail_fct` 检查逐次摘要与说明文档。这两条命令都不会启动仿真。

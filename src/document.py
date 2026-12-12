@@ -9,8 +9,9 @@ PUBLIC='https://github.com/keqing111/simai-grad/blob/research/simai-lab/'
 
 
 class Book:
-    def __init__(self,base=ROOT/'reports'):
+    def __init__(self,base=ROOT/'reports',footer='分离式推理的跨机架 KV 迁移'):
         self.base=Path(base).resolve()
+        self.footer=footer
         self.pages=[]
         self.plots=set()
 
@@ -44,8 +45,10 @@ class Book:
         first='' if self.pages and self.pages[0][-1]=='cover' else '# 面向分离式推理的跨机架 KV 缓存传输调度\n\n'
         md=first+'\n\n---\n\n'.join(document)+'\n'
         css=(ROOT/'tools/report.css').read_text().replace('__FONT__',(ROOT/'build/font').as_uri())
+        css=css.replace('分离式推理的跨机架 KV 迁移',self.footer)
+        title=self.pages[0][1] if not first else '面向分离式推理的跨机架 KV 缓存传输调度'
         page='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
-        page+='<title>面向分离式推理的跨机架 KV 缓存传输调度</title><style>'+css+'</style></head>'
+        page+='<title>'+html.escape(title)+'</title><style>'+css+'</style></head>'
         return md,page+'<body>'+''.join(parts)+'</body></html>'
 
     def save(self,name='report',pdf=False,strict=True):
