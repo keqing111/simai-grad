@@ -30,3 +30,29 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 ```
 
 每次完成的实验在 runs 下保留输入、QP 完成日志、流表和含 SHA-256 的清单，results 中为汇总表。使用新标签可以隔离不同实验，修改代码后请在空的运行目录中重跑。论文 PDF、模拟器源码副本、编译产物和逐包日志不随版本库分发。
+
+## 研究资料
+
+- [文献地图与备选方向](docs/literature.md)和 [32 条 BibTeX](papers/references.bib)
+- [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)
+- [事先确定的比较规则](docs/experiment_protocol.md)、[Mooncake 请求轨迹的用法](docs/traces.md)
+
+## 复现主实验
+
+在空的 runs 目录中运行。每个命令可独立执行。已有原始记录时默认核对哈希后复用，变更输入或可执行文件会拒绝复用。完整实验计算量高，可先只跑测试和上面的缩小样例。下面的 --raw 还会逐个复核 SimAI 的 QP 完成日志和输入。只下载 GitHub 汇总表时可以省略 --raw，使用已完成的组名重新计算统计量。
+
+```bash
+python3 -m src.baseline pilots pilot_ark paper
+python3 -m src.design discover refine --workers 4
+python3 -m src.design primary --workers 8
+python3 -m src.evaluate primary --raw
+python3 -m src.design load shape choices timing fabric --workers 8
+python3 -m src.design scale --workers 5
+python3 -m src.design scale2k --workers 2
+python3 -m src.design unscaled16 unscaled64 --workers 10
+python3 -m tools.traces
+python3 -m src.real natural timestamp mixedcache --workers 8
+python3 -m src.evaluate discover refine load shape choices timing fabric scale scale2k unscaled16 unscaled64 natural timestamp mixedcache --raw
+```
+
+只需查询实验数量时可执行 `python3 -m src.design primary scale --describe`。若要下载并提取论文，另安装 requirements-report.txt，执行 `python3 tools/papers.py`。需要联网访问原文，读取失败会记录在 papers/retrieval.tsv，不影响仿真。

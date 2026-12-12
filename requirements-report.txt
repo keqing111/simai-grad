@@ -1,0 +1,4 @@
+-r requirements.txt
+Markdown>=3.6
+WeasyPrint>=65
+PyMuPDF>=1.24
