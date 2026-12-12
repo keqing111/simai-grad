@@ -10,3 +10,7 @@ __pycache__/
 *.part
 *.core
 .venv/
+
+/papers/retrieval.tsv
+/tools/.venv/
+/core
