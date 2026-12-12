@@ -33,3 +33,30 @@ def test_action_map_respects_control_and_selected_spine():
     assert '12.0' in t and 'D56' in t and '脊 2' in t and '原' in t and '新' in t
     with pytest.raises(ValueError):action_map({**d,'options':options[:-1]})
     with pytest.raises(ValueError):action_map({**d,'base':4})
+
+
+def test_raw_release_comparison_is_paired_and_does_not_claim_a_one_seed_interval():
+    from src.addenda import release_lines
+    d=pd.DataFrame([dict(n=20,input_sha='paired',bytes=2000,mean_us=x,p95_us=x*1.2,case=0,
+                    seed=1,policy=k,fallback_count=b)
+                    for k,x,b in [('ecmp',100,0),('ark',90,10),('ark_literal',80,8),('ark_live',105,11)]])
+    rows=release_lines(d,'原量')
+    assert len(rows)==3 and '20.0%' in rows[1] and '40.0%' in rows[1]
+    assert '−5.0%' in rows[2]
+    d.loc[2,'bytes']=1900
+    with pytest.raises(ValueError):release_lines(d,'原量')
+
+
+def test_per_decision_budget_uses_full_source_uplinks_and_separates_clock_scales():
+    from src.addenda import budget
+    d=pd.DataFrame([dict(policy='joint+social',hosts=2048,per_leaf=16,spines=8,trunk=100,load=.65,
+                 scale=256,schedule_mean_ns=50_000,schedule_p50_ns=40_000,schedule_p95_ns=75_000,qps=0)])
+    r=budget(d,'joint+social',mean_bytes=1_664_000_000)
+    assert r['capacity_gbps']==51200
+    assert r['full_gap_us']==pytest.approx(400.)
+    assert r['sim_gap_us']==pytest.approx(1.5625)
+    assert r['mean_us']==50.
+    assert r['sim_ratio']==32.
+    assert r['full_ratio']==.125
+    with pytest.raises(ValueError):budget(pd.concat([d,d.assign(scale=1)]),'joint+social')
+    with pytest.raises(ValueError):budget(d,'missing')

@@ -135,3 +135,92 @@ def decision_page(book):
 
 估计来自接纳前的状态，实际结果来自原动作与新动作两个对照。其余候选只计算分数。[查看所有候选评分](../results/alternatives.csv) · [离线交互回放](../reports/decisions.html)
 """,'small')
+
+
+def release_lines(d,scale):
+    from .findings import gain
+    unit=1000 if scale=='原量' else 1
+    out=[]
+    for title,method in [('持有者','ark'),('字面清除','ark_literal'),('实际占用','ark_live')]:
+        x=d[d.policy==method]
+        out.append([scale,title,f'{x.mean_us.mean()/unit:,.2f}',percent(gain(d,('ecmp',method))),
+                    percent(gain(d,('ecmp',method),'p95_us')),percent(100*x.fallback_count.sum()/x.n.sum())])
+    return out
+
+
+def release_page(book):
+    from .release import combined
+    from .findings import study,compare
+    f=combined()
+    g=study('release16')
+    d=table('decisions/releasefull').set_index('policy')
+    raw,active=d.loc['ark_literal'],d.loc['ark_live']
+    rows=release_lines(f,'原量')+release_lines(g,'1/128')
+    a,b=[compare(g,('ark',variant)) for variant in ('ark_literal','ark_live')]
+    book.page('复现敏感性　/　预留表释放','若回退流先完成，谁能清空预留',f"""
+[ARK 算法 1](https://arxiv.org/pdf/2610.41160#page=4)只在选到空位时登记预留。第 27 行对完成事件直接执行删除，没展开多流共享脊时的处理。为核对这点，另写了两种规则，与原来只允许表内持有者清除的版本比较。
+
+**字面清除**按第 27 行操作，任何流完成都会删掉路径记录。**实际占用**记录每个脊上的所有在途流，最后一条完成时才重新开放，属于额外对照。每种实现都选择最小空闲编号。满时用同一条请求对应的随机数回退。
+
+### 双叶四脊、25 QPS 的配对实验
+
+每次 1,000 条请求。耗时列原量使用 ms，缩放组使用 μs。降幅均相对同组 ECMP。原量一组使用同一个种子，缩放组使用六个种子，包括原量种子。
+
+{grid(['载荷','释放规则','平均耗时','平均降幅','P95 降幅','回退比例'],rows)}
+
+### 控制表的空闲与真实占用
+
+在原量组，持有者规则有 181 次获得预留时路径仍有传输，其中 17 次有其他空闲脊可选。字面清除有 {int(raw.assigned_busy)} 次获得预留时路径未空，末次接纳前有 {int(raw.unowned_release)} 个完成事件清除了其他流的记录。按实际占用判断时，仍忙却成功预留的次数为 {int(active.assigned_busy)}。
+
+相对持有者规则，六个缩放种子中字面清除的平均降幅为 {percent(a['gain_pct'])}，95% 区间为 {ci(a)}。按实际占用的对应数字为 {percent(b['gain_pct'])}，区间为 {ci(b)}。
+
+这项测试在第一次复现后设计。不同实现都假设原子状态，结果不能反推出作者源码如何处理并发释放。原来的复现口径保持不变。[伪代码解释与试验](../docs/ark-release.md)
+""",'small')
+
+
+def budget(d,policy,mean_bytes=None):
+    from .fabric import MEAN_BYTES
+    keys=['hosts','per_leaf','spines','trunk','load','qps','scale']
+    if d.empty or not d[keys].nunique().eq(1).all():raise ValueError('mixed scenarios')
+    x=d[d.policy==policy]
+    if x.empty:raise ValueError('missing decision cost')
+    r=x.iloc[0]
+    if r.qps or r.load<=0:raise ValueError('expected nominal load')
+    capacity=int(r.hosts/(2*r.per_leaf)*r.spines*r.trunk)
+    full_gap=8*(MEAN_BYTES if mean_bytes is None else mean_bytes)/r.load/capacity/1000
+    scaled=full_gap/r.scale
+    mean=x.schedule_mean_ns.mean()/1000
+    return dict(hosts=int(r.hosts),capacity_gbps=capacity,full_gap_us=full_gap,sim_gap_us=scaled,
+        policy=policy,mean_us=mean,median_us=x.schedule_p50_ns.mean()/1000,p95_us=x.schedule_p95_ns.mean()/1000,
+        sim_ratio=mean/scaled,full_ratio=mean/full_gap)
+
+
+def controller_page(book):
+    from .findings import study
+    from .regimes import cases
+    blocks=[*cases(study('scale')),study('scale2k')]
+    rows=[]
+    for x in blocks:
+        a,s,b=[budget(x,k) for k in ('rescap','rack+social','joint+social')]
+        rows.append([f"{a['hosts']:,}",f"{a['sim_gap_us']:,.2f}",f"{a['full_gap_us']:,.1f}",
+                     *[f"{r['mean_us']:.1f}" for r in [a,s,b]],f"{b['sim_ratio']:.2f}"])
+    r=budget(study('largefull'),'joint+social')
+    book.page('部署边界　/　串行决策预算','千端点拓扑能跑通，控制器能跟上吗',f"""
+模拟时间和本机经过时间是两套时钟。理想组允许控制器在同一模拟时刻完成多次选择。若采用一个串行决策线程，平均服务时间需低于平均到达间隔才能避免长期积压。以下计算只作数量级检查，没有把宿主机抢占写进网络仿真。
+
+### 名义平均到达间隔与本地决策开销，单位 μs
+
+原尺寸间隔按 8 × 平均请求字节数 /（0.65 × 所有源叶上联容量）换算。规模组将此间隔与载荷都除以 256。选路、两阶段、联合三列为计时器记录的每次决策经过时间，先在每次运行内平均，再跨种子平均。
+
+{grid(['端点','缩放间隔','原量间隔','选路','两阶段','联合','联合 / 缩放间隔'],rows)}
+
+### 大规模解释中的两个限制
+
+**缩放会放大每秒决策次数。** 在 2,048 端点下，联合选择的本机均值是缩放平均到达间隔的 {b['sim_ratio']:.1f} 倍。若只恢复到原字节量的名义请求率、保持同样的决策成本假设，这个数为 {b['full_ratio']:.3f}。这后一项是换算，未运行 2,048 端点的原字节量实验。
+
+**单次计时覆盖范围有限。** 实现用单调时钟包围代价求值、源端口反查和接纳登记。没有测量完成回调、网络遥测、远程状态同步和提交可靠性。多项仿真同时运行，缓存竞争和抢占会影响数值。该表不能作为生产控制器吞吐的证明。
+
+在 1,024 端点、原量短窗口的实际回放中，联合策略的本机均值和各次 P95 的平均为 {r['mean_us']:.1f}、{r['p95_us']:.1f} μs，对应名义到达间隔 {r['full_gap_us']:.1f} μs。若需要并行处理，还需解决各控制器争用同一资源时的状态一致性问题。
+
+[计时范围和复杂度](../docs/model.md) · [规模表](../results/scale.csv) · [扩展组](../results/scale2k.csv) · [原量组](../results/largefull.csv)
+""",'small')

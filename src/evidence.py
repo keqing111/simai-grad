@@ -88,9 +88,11 @@ def statistics():
     from .fair import validate as check_fair_bands
     from .cases import assemble
     from .release import verify as verify_release
+    from .interaction import verify as verify_interactions
     verify_published()
     check_fair_bands()
     verify_release()
+    verify_interactions()
     if len(assemble())!=96:raise ValueError('decision matrix coverage')
     n=0
     for tag in groups:
