@@ -1,6 +1,15 @@
-# 数据中心 AI 通信的 SimAI 实验
+# 面向分离式推理的跨机架 KV 缓存传输协同调度
 
-本项目把定时流和按轮次依赖的通信输入接入 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 的包级仿真后端，研究跨机架数据传输中的路径碰撞与接收端竞争。研究范围、复现偏差和评估规则见[实验协议](docs/experiment_protocol.md)。所有结果都是网络仿真结果。
+**本项目交付一套可复现的硕士毕业设计研究闭环。** 研究问题是，当分离式推理系统迁移 KV 缓存时，调度器能否利用已有传输的剩余需求，同时减轻路径碰撞和接收端竞争？所有实验使用 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 包级网络仿真，结论限于通信阶段。
+
+| 环节 | 要解决的问题 | 可核对的产物 |
+|---|---|---|
+| 复现与定位 | 原论文趋势能复现多少？哪些差异会影响结论？ | [五条预实验线](docs/pilots.md)、[原文与实现对照](docs/literature.md) |
+| 实现与归因 | 固定接收端时如何选路？放开接收端后，联合选择还有多少收益？ | [两项机制与消融](docs/model.md)、[冻结的比较规则](docs/experiment_protocol.md) |
+| 反例与修正 | 强基线能否替代复杂模型？短流是否受损？ | [直接先例及对照](docs/neighbors.md)、[决策误差与混合业务](docs/diagnostics.md) |
+| 独立复验 | 换种子、用原字节量、增加端点或改变请求分布后，收益能否保持？ | [公开轨迹的映射](docs/traces.md)、[逐次仿真核验](docs/receipts.md) |
+
+闭环验收要求从实验输入、实现、仿真记录追溯到统计结果和有条件的策略选择。无收益、退化和偏离论文数值的情况同样保留。当前主实验已完成，扩展验证仍在运行。
 
 ## 主要发现
 
@@ -40,11 +49,15 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 ## 研究资料
 
 - [硕士论文六章结构、两项贡献与答辩证据](docs/thesis.md)
-- [选题依据与实验设计 PDF](reports/proposal.pdf)和[在线可读版](reports/proposal.md)
 - [文献地图与备选方向](docs/literature.md)和 [37 条 BibTeX](papers/references.bib)
 - [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)
 - [事先确定的比较规则](docs/experiment_protocol.md)、[Mooncake 请求轨迹的用法](docs/traces.md)
 - [BWR 直接先例和额外强基线](docs/neighbors.md)、[独立重算与混合业务](docs/diagnostics.md)
+- [评分与联合选择的交互效应](docs/interaction.md)
+- [四段链路口径一致的独立复验](docs/factorial.md)
+- [从汇总表重算、从输入重跑和全量复验](docs/reproduce.md)
+
+查看各组的计划数、汇总表已有行数和审计通过数可运行 `python3 -m src.closure --status`。对五种策略做一次全新的 SimAI 对照复跑可运行 `python3 -m src.closure --sample 3101`。复跑使用独立目录，核对实际出口、QP 记录和流完成时间。单个种子只用来核对程序，主结论使用全部配对种子。
 
 ## 复现主实验
 
@@ -74,7 +87,7 @@ python3 -m src.explorer --tags dev pilot_ark --name development.html
 
 用浏览器打开 reports/development.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。
 
-生成选题依据只需要随仓库提供的预实验表。PDF 使用 Noto Sans CJK SC。字体与授权文件经 SHA-256 校验后留在本地。
+历史归档保留[预实验阶段的选题依据](reports/proposal.pdf)和[对应 Markdown](reports/proposal.md)，用于核对方案形成过程。生成 PDF 使用 Noto Sans CJK SC。字体与授权文件经 SHA-256 校验后留在本地。
 
 ```bash
 python3 -m pip install -r requirements-report.txt

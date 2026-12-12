@@ -48,3 +48,50 @@ def test_every_experiment_has_a_distinct_audit_entry():
     assert expected()['mixed']==192
     assert expected()['step']==192
     assert sum(expected()[k] for k in expected() if k.startswith('pilot') or k=='solo')==133
+
+
+def control(trial,seed):
+    return dict(trial=trial,n=10,bytes=800,input_sha='a'*64,qp_sha=f'{seed:064x}',pfc_sha='c'*64)
+
+
+@pytest.mark.parametrize('tag,field',[('neighbors','input_sha'),('release16','qp_sha'),('mixed','pfc_sha')])
+def test_repeated_receipts_match_by_seed_and_policy(tmp_path,monkeypatch,tag,field):
+    from src import evidence,receipts
+    from src.study import write_csv
+    monkeypatch.setattr(receipts,'PUBLISHED',tmp_path)
+    for group in ('primary','neighbors','match16','release16'):
+        for_primary=group in ('primary','neighbors')
+        seeds=range(3101,3113) if for_primary else (20261212,*range(3901,3906))
+        policies=['rescap','joint+social'] if for_primary else ['ecmp','ark']
+        rows=[control(f'{group}/v0-s{s}-{p}',s) for s in seeds for p in policies]
+        write_csv(tmp_path/f'{group}.csv',rows)
+    rows=[control(f'mixed/v{case}-s{s}-ecmp',s) for s in range(5201,5207) for case in (1,2,3,4)]
+    write_csv(tmp_path/'mixed.csv',rows)
+    assert evidence.repeated_receipts()==48
+    damaged=receipts.read(tag)
+    damaged[-1][field]='f'*64
+    write_csv(tmp_path/f'{tag}.csv',damaged[::-1])
+    with pytest.raises(ValueError,match=field):evidence.repeated_receipts()
+
+
+@pytest.mark.parametrize('field',['qp_sha','pfc_sha','n','bytes'])
+def test_paper_repeats_allow_extra_candidates_but_require_identical_packet_logs(tmp_path,monkeypatch,field):
+    import pandas as pd
+    from src import evidence,receipts
+    from src.study import write_csv
+    monkeypatch.setattr(receipts,'PUBLISHED',tmp_path/'receipts')
+    monkeypatch.setattr(evidence,'BASE',tmp_path)
+    policies=['ecmp','ark']
+    data=[dict(policy=p,seed=20261212,qps=25,n=10,bytes=800,mean_us=7,median_us=6,
+               p95_us=9,p99_us=10,max_us=12,span_us=32,fallback_count=0,pfc_pause=0)
+          for p in policies]
+    write_csv(tmp_path/'paper.csv',data)
+    monkeypatch.setattr(evidence,'load',{'unscaled16':pd.DataFrame(data)}.__getitem__)
+    paper=[control(f'paper/s20261212-r25-{p}',20261212) for p in policies]
+    large=[dict(control(f'unscaled16/v0-s20261212-{p}',20261212),input_sha='d'*64) for p in policies]
+    write_csv(receipts.PUBLISHED/'paper.csv',paper)
+    write_csv(receipts.PUBLISHED/'unscaled16.csv',large)
+    evidence.duplicate_comparison()
+    large[1][field]='f'*64 if field.endswith('_sha') else 999
+    write_csv(receipts.PUBLISHED/'unscaled16.csv',large)
+    with pytest.raises(ValueError,match=field):evidence.duplicate_comparison()

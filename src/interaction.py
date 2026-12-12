@@ -81,6 +81,21 @@ def replicate(df):
     return pd.concat(rows,ignore_index=True)
 
 
+def check_single(data,receipts):
+    """With no endpoint choice, both four-resource objectives must agree exactly."""
+    from .receipts import select,match
+    methods=['rack+social','joint+social']
+    f=data[(data.choices==1)&data.policy.isin(methods)]
+    if f.empty or f['case'].nunique()!=1:raise ValueError('no single-candidate control')
+    cols=[k for k in f if k not in ('policy','elapsed_s','seed') and not k.startswith('schedule_')]
+    a,b=[f[f.policy==p].set_index('seed',verify_integrity=True).sort_index()[cols] for p in methods]
+    pd.testing.assert_frame_equal(a,b,check_exact=True)
+    case=f['case'].iloc[0]
+    for seed in a.index:
+        match(*(select(receipts,f'choices/v{case}-s{seed}-{p}') for p in methods))
+    return len(a)
+
+
 def verify(holdout=True):
     df=effects(load('primary'))
     pd.testing.assert_frame_equal(df,pd.read_csv(OUTPUT),rtol=1e-10,atol=1e-10)

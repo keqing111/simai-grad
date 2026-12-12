@@ -62,3 +62,17 @@ def test_replication_restricts_to_available_corners_and_keeps_k_separate():
     bad=data.copy()
     bad.iloc[0,bad.columns.get_loc('input_sha')]='different'
     with pytest.raises(ValueError):replicate(bad)
+
+def test_single_receiver_must_have_identical_packet_outcomes():
+    from src.interaction import check_single
+    df=study()
+    f=df[df.policy.isin(['rack+social','joint+social'])].copy().assign(choices=1)
+    f['mean_us']=1.
+    f['p95_us']=2.
+    f['p99_us']=3.
+    refs=[dict(trial=f'choices/v0-s{s}-{p}',n=10,bytes=80,input_sha='a',qp_sha=str(s),pfc_sha='c')
+          for s in range(1,4) for p in ('rack+social','joint+social')]
+    assert check_single(f,refs)==3
+    with pytest.raises(ValueError):check_single(f,refs[:-1])
+    refs[0]['qp_sha']='mismatch'
+    with pytest.raises(ValueError,match='qp_sha'):check_single(f,refs)

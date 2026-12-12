@@ -60,7 +60,7 @@ def screening(b):
     inc=table('pilot_incast').query('fan==16 and cc==1').set_index('distinct')
     ar=table('pilot_collectives').query("ranks==32 and payload==1048576 and algorithm=='rab'").set_index('reduced')
     tp=table('pilot_topology').query("spines==4 and policy=='ecmp'").groupby('placement').mean(numeric_only=True)
-    b.page('选题依据　/　机制预实验','五类通信实验怎样指向同一个问题',f"""
+    b.page('机制筛选　/　五类预实验','五类通信实验怎样指向同一个问题',f"""
 用同一个 SimAI 包级后端切换负载与控制变量。第一轮覆盖 133 次运行，含一次周期标定。以下数字只用于筛选方向。更完整的设置、其他拥塞控制和不利结果见[五条实验线](../docs/pilots.md)。
 
 ### 训练通信有可见收益，也有很强的简单对照
@@ -83,7 +83,7 @@ def screening(b):
 > KV 迁移让两个问题可以独立检验。先固定接收端，判断路径是否选得更好。再开放同一小组可行接收端，判断两者一起选能否获得额外收益。
 """,'small')
     b.page('相关工作　/　贡献边界','哪些思想可以直接借用，哪些需要验证',"""
-[文献地图](../docs/literature.md)整理 36 篇原始论文与预印本，覆盖推理系统、网络机制、集合通信与调度。筛选标准是能否在本机隔离研究变量、构建强对照、观察到可解释的失败情形。定向检索没有穷尽所有相关工作。
+[文献地图](../docs/literature.md)整理 37 篇原始论文与预印本，覆盖推理系统、网络机制、集合通信与调度。前 36 篇用于筛选、设计和构造对照，另 1 篇用于短流保护实验。检索以能否隔离研究变量和检验失败情形为标准，未穷尽所有相关工作。
 
 ### 从应用约束得到接收端和路径两个决策
 
@@ -102,7 +102,7 @@ def screening(b):
 
 ### 论文定位
 
-建议把贡献写成一套多机架网络机制及其适用条件。限定单条 RDMA 队列对选定一条固定路径。跨流带宽分配、拥塞控制、硬件哈希映射和模型计算继续由独立层负责。文章引用可从 [BibTeX](../papers/references.bib) 导入。
+两项贡献共享多机架链路状态。每条 RDMA 队列对只用一条固定路径。带宽分配和拥塞控制由 SimAI 处理，模型计算不参与主组。文献出处见 [BibTeX](../papers/references.bib)。
 """,'small')
     b.page('仿真可信度　/　后端与交叉核验','从一次网络请求追到最后一个确认',"""
 计算机上只使用 CPU。网络结果来自 [SimAI](https://www.usenix.org/conference/nsdi25/presentation/wang-xizheng-simai) 的包级后端。Python 准备输入和分析输出。C++ 定时入口提交传输，沿用 SimAI 的网络接口、RoCE 数据包、交换机、拥塞反馈和队列对完成事件。

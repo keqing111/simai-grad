@@ -11,6 +11,8 @@ from .neighbors import parity
 
 BASE=ROOT/'results'
 PILOTS={'pilot_collectives':24,'pilot_incast':24,'pilot_stagger':18,'pilot_topology':36,'solo':1}
+# The calibration produces shift.csv with timing columns only.
+SOLO_FLOWS,SOLO_BYTES=48,14680064
 
 
 def expected():
@@ -27,7 +29,7 @@ def verify(row,folder=BASE):
     df=pd.read_csv(path)
     checks={'trials':len(df)}
     if tag=='solo':
-        checks.update(requests=48,network_bytes=14680064)
+        checks.update(requests=SOLO_FLOWS,network_bytes=SOLO_BYTES)
     else:
         checks.update(requests=int(df.n.sum()),network_bytes=int(df.bytes.sum()))
         if tag=='mixed':
@@ -83,16 +85,46 @@ def compare_effects(tag,records):
     return len(check)
 
 
-def statistics():
+def repeated_receipts():
+    """Check independent executables and ECMP controls with identical packet inputs."""
+    from .receipts import read,select,match
+    count=0
+    for tag,repeat in [('primary','neighbors'),('match16','release16')]:
+        a,b=read(tag),read(repeat)
+        g=groups[repeat]
+        shared=sorted(set(groups[tag].policies)&set(g.policies))
+        for case,seed,policy in product(range(len(g.specs)),g.seeds,shared):
+            trial=f'/v{case}-s{seed}-{policy}'
+            match(select(a,tag+trial),select(b,repeat+trial))
+            count+=1
+    # Training visibility changes controller state, but ECMP ignores this state.
+    rows=read('mixed')
+    for i,(scenario,visibility) in enumerate(mixed.scenarios):
+        if visibility!='known':continue
+        j=mixed.scenarios.index((scenario,'blind'))
+        for seed in mixed.seeds:
+            match(select(rows,f'mixed/v{j}-s{seed}-ecmp'),select(rows,f'mixed/v{i}-s{seed}-ecmp'))
+            count+=1
+    return count
+
+
+def statistics(raw=False):
     from .fidelity import verify_published
     from .fair import validate as check_fair_bands
     from .cases import assemble
     from .release import verify as verify_release
-    from .interaction import verify as verify_interactions
+    from .interaction import verify as verify_interactions,check_single
+    from .factors import verify as verify_factors
+    from .receipts import read
     verify_published()
     check_fair_bands()
-    verify_release()
+    verify_release(raw=raw)
+    if parity(raw=raw)!=2*len(groups['neighbors'].seeds):raise ValueError('repeated neighbor coverage')
+    repeats=repeated_receipts()
     verify_interactions()
+    verify_factors()
+    if check_single(load('choices'),read('choices'))!=len(groups['choices'].seeds):
+        raise ValueError('single candidate coverage')
     if len(assemble())!=96:raise ValueError('decision matrix coverage')
     n=0
     for tag in groups:
@@ -107,20 +139,24 @@ def statistics():
     check_keys(single,step.items())
     pd.testing.assert_frame_equal(pd.DataFrame(step.deltas(single)),pd.read_csv(BASE/'step_deltas.csv'),
                                   rtol=1e-10,atol=1e-10)
-    if parity(raw=False)!=24:raise ValueError('expected 24 repeated control cells')
-    print('Matched effects',n,'| identical repeated controls 24')
+    print('Matched effects',n,'| repeated controls in neighbors, release16 and mixed',repeats)
     return n
 
 
 def duplicate_comparison(raw=False):
-    a=pd.read_csv(BASE/'paper.csv').query('qps==25').set_index('policy')
+    from .receipts import read,select,match
+    a=pd.read_csv(BASE/'paper.csv').query('seed==20261212 and qps==25').set_index('policy')
     b=load('unscaled16').query("seed==20261212 and policy in ['ecmp','ark']").set_index('policy')
     cols=['n','bytes','mean_us','median_us','p95_us','p99_us','max_us','span_us','fallback_count','pfc_pause']
     pd.testing.assert_frame_equal(a[cols].sort_index(),b[cols].sort_index(),check_exact=True)
-    if raw:
-        for policy in ('ecmp','ark'):
-            x=ROOT/'runs/paper'/f's20261212-r25-{policy}'
-            y=ROOT/'runs/unscaled16'/f'v0-s20261212-{policy}'
+    paper,unscaled=read('paper'),read('unscaled16')
+    for policy in ('ecmp','ark'):
+        first=f'paper/s20261212-r25-{policy}'
+        second=f'unscaled16/v0-s20261212-{policy}'
+        # unscaled16 serializes additional decoder candidates unused by these policies.
+        match(select(paper,first),select(unscaled,second),fields=('n','bytes','qp_sha','pfc_sha'))
+        if raw:
+            x,y=ROOT/'runs'/first,ROOT/'runs'/second
             for name in ('fct.txt','pfc.txt'):
                 if sha(x/name)!=sha(y/name):raise ValueError(f'{policy} {name} mismatch')
     print('Equivalent QPS=25, seed 20261212 across two independent drivers')
@@ -133,7 +169,7 @@ if __name__=='__main__':
     p.add_argument('--summary-only',action='store_true')
     a=p.parse_args()
     index=registry()
-    if not a.summary_only:statistics()
+    if not a.summary_only:statistics(raw=a.raw_repeat)
     duplicate_comparison(raw=a.raw_repeat)
     if a.make_manifest:
         write_csv(BASE/'index.csv',index.to_dict('records'))

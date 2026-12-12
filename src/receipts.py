@@ -7,7 +7,7 @@ from .study import ROOT,sha,digest,write_csv
 from .fabric import run_one
 from .design import plan
 from .evaluate import groups
-from .evidence import expected
+from .evidence import expected,SOLO_FLOWS,SOLO_BYTES
 from . import mixed,probe,step
 
 ROOT_RUN=ROOT/'runs'
@@ -19,16 +19,23 @@ PILOTS=dict(pilot_collectives='ar-{ranks}-{algorithm}-{payload}-{reduced}',
 FIELDS=('input_sha','qp_sha','pfc_sha','n','bytes')
 
 
+def table_trial(tag,row):
+    if tag in PILOTS:
+        path=PILOTS[tag].format_map(row)
+        if not re.fullmatch('[a-z0-9_-]+',path):raise ValueError('unexpected pilot id')
+        return 'pilots/'+path
+    if tag in ('paper','pilot_ark'):
+        return tag+'/s{seed}-r{qps}-{policy}'.format_map(row)
+    return tag+'/v{case}-s{seed}-{policy}'.format_map(row)
+
+
 def locations(tag):
     if tag=='solo':
         yield 'pilots/solo'
         return
     if tag in PILOTS:
         with (ROOT/'results'/f'{tag}.csv').open() as f:
-            for row in csv.DictReader(f):
-                path=PILOTS[tag].format_map(row)
-                if not re.fullmatch('[a-z0-9_-]+',path):raise ValueError('unexpected pilot id')
-                yield 'pilots/'+path
+            for row in csv.DictReader(f):yield table_trial(tag,row)
         return
     if tag in ('paper','pilot_ark'):
         seeds,rates=([20261212],[1,5,10,15,20,25,30]) if tag=='paper' else ([71,72,73],[1,5,15,25,30])
@@ -50,15 +57,15 @@ def receipt(work):
     doc=json.loads((work/'manifest.json').read_text())
     meta=doc['summary']
     hashed={}
-    for name in ('traffic.txt','topo.txt','SimAI.conf','fct.txt','pfc.txt'):
+    for name in ('traffic.txt','topo.txt','SimAI.conf','fct.txt','pfc.txt','flows.csv'):
         hashed[name]=sha(work/name)
         if hashed[name]!=doc['hashes'][name]:raise ValueError(f'changed {work/name}')
     inputs=digest(''.join(hashed[k] for k in ('traffic.txt','topo.txt','SimAI.conf')))
     return dict(n=meta['n'],bytes=meta['bytes'],input_sha=inputs,qp_sha=hashed['fct.txt'],pfc_sha=hashed['pfc.txt'])
 
 
-def match(ref,local):
-    wrong=[k for k in FIELDS if str(ref[k])!=str(local[k])]
+def match(ref,local,fields=FIELDS):
+    wrong=[k for k in fields if str(ref[k])!=str(local[k])]
     if wrong:raise ValueError(f"mismatch at {ref.get('trial','single cell')} in {wrong}")
 
 
@@ -72,13 +79,39 @@ def read(tag):
     with (PUBLISHED/f'{tag}.csv').open() as f:return list(csv.DictReader(f))
 
 
+def table_counts(tag):
+    if tag=='solo':
+        yield 'pilots/solo',dict(n=SOLO_FLOWS,bytes=SOLO_BYTES),None
+        return
+    scenario='qps' if tag in ('paper','pilot_ark') else 'case'
+    with (ROOT/'results'/f'{tag}.csv').open() as f:
+        for row in csv.DictReader(f):
+            counts=dict(n=int(row['n']),bytes=int(row['bytes']))
+            if tag=='mixed':
+                # The published KV metrics omit training, the packet logs include both.
+                counts['n']+=int(row['training_flows'])
+                counts['bytes']+=int(row['training_bytes'])
+                counts['qp_sha']=row['qp_sha']
+            pair=None if tag in PILOTS else (row[scenario],row['seed'])
+            yield table_trial(tag,row),counts,pair
+
+
 def checked(tag,rows):
     targets=set(locations(tag))
-    if len(targets)!=expected()[tag] or len(rows)!=len(targets) or set(r['trial'] for r in rows)!=targets:
+    by_trial={r['trial']:r for r in rows}
+    if len(targets)!=expected()[tag] or len(rows)!=len(targets) or by_trial.keys()!=targets:
         raise ValueError(f'{tag} coverage')
     for r in rows:
         if any(not re.fullmatch('[0-9a-f]{64}',r[k]) for k in FIELDS[:3]):
             raise ValueError('not SHA-256')
+    paired_inputs={}
+    for trial,counts,pair in table_counts(tag):
+        if trial not in by_trial:raise ValueError(f'duplicate or unexpected table row {trial}')
+        record=by_trial.pop(trial)
+        # Compare packet-input digests to one another. Table input_sha covers traffic alone.
+        if pair is not None:counts['input_sha']=paired_inputs.setdefault(pair,record['input_sha'])
+        match(record,counts,fields=counts)
+    if by_trial:raise ValueError(f'missing table row {next(iter(by_trial))}')
     audit='pilots' if tag in PILOTS or tag=='solo' else tag
     with (ROOT/'results/audit'/f'{audit}.csv').open() as f:
         a,=[r for r in csv.DictReader(f) if r['group']==tag]
