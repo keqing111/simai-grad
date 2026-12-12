@@ -1,6 +1,7 @@
 """Replay the CoNEXT MCCL authors' artifact, preserve exact inputs, and check schedule transfer."""
 from __future__ import annotations
 from pathlib import Path
+from collections import Counter
 import argparse,csv,itertools,os,re,subprocess,json,hashlib
 from .study import ROOT,sha,write_csv
 
@@ -32,6 +33,32 @@ def measured(folder,custom):
             raise ValueError('fallback '+str(folder))
     elif 'Using MSCCL Custom Flow' in log:raise ValueError('expected native handling')
     return int(m[0])
+
+
+def check_xml(log,label,algo,schedule=''):
+    """Validate all observed group/plan matches, including repeats, in E1-E4."""
+    expected=Counter()
+    if label=='DeepSeek671B-transformer':
+        for group in (1,2):
+            expected[group,'EP','nccl/priority-1/NCCL_AllGather_64gpus_8nodes.xml']=1
+            expected[group,'EP','nccl/priority-1/NCCL_AllToAll_P2P_64gpus.xml']=2
+    elif label=='DeepSeek671B-grad':
+        for op in ('AllGather','ReduceScatter'):
+            expected[0,'DP',f'nccl/priority-1/NCCL_{op}_128gpus_16nodes.xml']=1
+            for group in range(3,67):
+                expected[group,'DP_EP',f'nccl/priority-0/NCCL_{op}_2gpus_2nodes_DPEP.xml']=1
+    elif algo!='simai_native':
+        name={'ag':'AllGather_16gpus_2nodes','a2a':'AllToAll_P2P_16gpus'}[label.split('-')[0]]
+        expected[0,'TP',schedule or f'nccl/priority-1/NCCL_{name}.xml']=1
+    seen=Counter()
+    for line in log.splitlines():
+        if 'Found matching MSCCL XML algorithm' not in line:continue
+        m=re.fullmatch(r'Found matching MSCCL XML algorithm for Group#(\d+) \((\w+)\): '
+                       r'astra-sim-alibabacloud/inputs/msccl/(\S+\.xml)',line.strip())
+        if not m:raise ValueError('unparseable XML match')
+        seen[int(m[1]),m[2],m[3]]+=1
+    if seen!=expected:raise ValueError('missing, duplicate or wrong XML match for '+label)
+    return sum(seen.values())
 
 
 def expand(tag,r):
@@ -86,6 +113,7 @@ def verify(name):
         base,ex=ref[label,ft,alg]
         work=output/tag/label/ft/alg
         if schedule!=ex or t!=measured(work,alg!='simai_native'):raise ValueError('mismatched record')
+        check_xml((work/'run.log').read_text(errors='replace'),label,alg,schedule)
         reviewed.append(dict(stage=tag,workload=label,failure_type=ft,algorithm=alg,
                              observed_ns=t,artifact_ns=base,delta_ns=t-base,schedule=schedule,
                              run_log_sha=sha(work/'run.log'),binary_sha=binary))

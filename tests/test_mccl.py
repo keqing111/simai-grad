@@ -34,3 +34,23 @@ def test_pairs_expanded_and_attribution():
     d=dict(schedule='msccl',status='SUCCESS',sim_time_ns='123',algorithm='mccl_reopt')
     assert list(expand('E3-mccl',d))==[('mccl_reopt',123)]
     with pytest.raises(ValueError):list(expand('E3-mccl',{**d,'schedule':'msccl+fallback'}))
+
+
+
+def test_exact_xml_group_matching_including_gradient_repeats():
+    from src.mccl import check_xml
+    def hit(group,kind,file):
+        return f'Found matching MSCCL XML algorithm for Group#{group} ({kind}): astra-sim-alibabacloud/inputs/msccl/{file}\n'
+    log=''
+    for op in ('AllGather','ReduceScatter'):
+        log+=hit(0,'DP',f'nccl/priority-1/NCCL_{op}_128gpus_16nodes.xml')
+        for group in range(3,67):log+=hit(group,'DP_EP',f'nccl/priority-0/NCCL_{op}_2gpus_2nodes_DPEP.xml')
+    assert check_xml(log,'DeepSeek671B-grad','nccl')==130
+    for modified in (log.replace('#3 ','#4 '),log.replace('AllGather','ReduceScatter'),
+                     log[log.index('\n')+1:],log+log):
+        with pytest.raises(ValueError):check_xml(modified,'DeepSeek671B-grad','nccl')
+    sample=hit(0,'TP','mccl/failure_2/priority-9/MCCL_1x2x8_Fail2.xml')
+    assert check_xml(sample,'a2a-2147483648_bytes','mccl_reopt',
+                     'mccl/failure_2/priority-9/MCCL_1x2x8_Fail2.xml')==1
+    with pytest.raises(ValueError):check_xml(sample,'a2a-2147483648_bytes','nccl')
+    with pytest.raises(ValueError):check_xml(sample,'a2a-2147483648_bytes','simai_native')
