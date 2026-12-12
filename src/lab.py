@@ -64,13 +64,17 @@ class Fabric:
         return '\n'.join(lines)+'\n'
 
 
-def make_config(work, cc=1, mtu=9000, window=1):
+def make_config(work, cc=1, mtu=9000, window=1, buffer_mib=None):
     conf = (SIMAISRC/'astra-sim-alibabacloud/inputs/config/SimAI.conf').read_text()
     if not (128 <= mtu < 65000) or cc not in (0,1,3,7,8,10) or window not in (0,1):
         raise ValueError('unsupported network parameters')
     opts = {'ENABLE_TRACE':0,'CC_MODE':cc, 'PACKET_PAYLOAD_SIZE':mtu,'HAS_WIN':window,
             'GLOBAL_T':1, 'FLOW_FILE':'empty.txt','TRACE_FILE':'empty.txt',
             'TRACE_OUTPUT_FILE':'topo.bin','PFC_OUTPUT_FILE':'pfc.txt','FCT_OUTPUT_FILE':'fct.txt'}
+    if buffer_mib is not None:
+        if not isinstance(buffer_mib,int) or not 1<=buffer_mib<=1024:
+            raise ValueError('invalid per-switch buffer')
+        opts['BUFFER_SIZE']=buffer_mib
     lines = []
     for line in conf.replace('/etc/astra-sim/simulation/','').splitlines():
         k = line.split()[0] if line.strip() else ''
@@ -103,13 +107,13 @@ def render(fab, flows):
 
 
 def simulate(work, fab, flows, policy, *, seed=1, audit=False, cc=1, mtu=9000,
-             window=1, send_us=0, timeout=600, extra=None, binary=BIN):
+             window=1, send_us=0, timeout=600, extra=None, binary=BIN, buffer_mib=None):
     work=Path(work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     stream=render(fab,flows)
     (work/'traffic.txt').write_text(stream)
     (work/'topo.txt').write_text(fab.topology())
-    make_config(work,cc,mtu,window)
+    make_config(work,cc,mtu,window,buffer_mib)
     args=[str(Path(binary).resolve()),policy,str(fab.leaves),str(fab.per_leaf),str(fab.spines),
           str(seed),str(int(audit)),*map(str,(extra or []))]
     with (work/'console.log').open('wb') as out:
