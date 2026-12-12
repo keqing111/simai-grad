@@ -84,6 +84,8 @@ def compare_effects(tag,records):
 
 
 def statistics():
+    from .fidelity import verify_published
+    verify_published()
     n=0
     for tag in groups:
         f=load(tag)

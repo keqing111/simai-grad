@@ -58,3 +58,19 @@ python3 -m src.evaluate largefull --raw
 ~~~bash
 python3 -m src.diagnostics primary unscaled16 unscaled64 largefull neighbors
 ~~~
+
+## 严格配对的字节缩放检查
+
+为排除独立种子和请求数量对跨尺度比较的影响，在主组运行末期增加三个补充组 match16、match64 和 match1024。它们分别与 unscaled16、unscaled64 和 largefull 逐条配对，共 90 次额外仿真，复用原组的 15 条输入序列。这里的 90 次不能算作额外独立种子。
+
+在每条序列中，源、候选、目的限制、请求排序、算法、链路速率、包长、传播时延和反馈参数完全一致。两个版本均关闭逐包出口观察，保留 SimAI 的 QP 和 PFC 日志。只将所有候选的字节及到达时刻同时除以 128。二者分别按纳秒四舍五入，故检查原时刻和缩放时刻乘 128 之差不超过 64 ns。逐条重建需求并与已模拟的输入哈希核对。传播和协议开销没有同比缩放，绝对 FCT 未必同比变化。
+
+对每个配对对照，报告缩放后降幅减去原字节降幅的**百分点**差。每次重采样使用同一组种子索引，同时抽取原字节与缩放组双方的基准和新方法，取 20,000 次差值的 2.5% 和 97.5% 分位数。翻转计数只记同一种子上两次优劣次序严格相反的情形。另给出新方法的缩放 FCT 乘 128 后相对原字节 FCT 的比率。每种子先求均值或分位数。
+
+~~~bash
+python3 -m src.design match16 match64 match1024 --workers 3
+python3 -m src.evaluate match16 match64 match1024 --raw
+python3 -m src.fidelity
+~~~
+
+最后一步只需要六组发布表，可以离线重算。该检查针对每次 1,000 条请求和 1/128 缩放，不能直接证明 1/256 的规模组有相同的误差。

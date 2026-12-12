@@ -75,6 +75,13 @@ plan={
                       'ark_rand rescap rack+social joint+social',False),
 }
 
+# Pair the original-byte runs with a compressed version of exactly the same inputs.
+# Keep the observer disabled on both sides, with equal policy support and order.
+fidelity_pairs={'unscaled16':'match16','unscaled64':'match64','largefull':'match1024'}
+for full,small in fidelity_pairs.items():
+    control=plan[full]
+    plan[small]=replace(control,specs=(replace(control.specs[0],scale=128),))
+
 # Matched follow-up comparisons. Two original methods are repeated to test
 # equivalence of the separate executable. These are not new random samples.
 neighbors=group(plan['primary'].specs,plan['primary'].seeds,
