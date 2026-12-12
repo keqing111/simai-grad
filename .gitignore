@@ -1,0 +1,12 @@
+/build/
+/bin/
+/papers/local/
+/runs/
+/logs/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.tmp
+*.part
+*.core
+.venv/
