@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from .study import sha, digest, metrics, verify_fct, write_csv, ROOT
-from .design import plan,neighbors,fair
+from .design import plan,neighbors,fair,releases
 from .real import traces
 
-groups={**plan,**traces,'neighbors':neighbors,'fair':fair}
+groups={**plan,**traces,'neighbors':neighbors,'fair':fair,**releases}
 
 
 def validate(frame,group,allow_heterogeneous=False):
@@ -131,6 +131,7 @@ def effect_table(frame,allow_heterogeneous=False):
     fields=['mean_us','p95_us','p99_us']
     pairs+=[(a,'fair') for a in ('count','rescap','social')]
     pairs+=[('rack+social','rack+fair'),('joint+social','joint+fair'),('rack+fair','joint+fair')]
+    pairs+=[(b,p) for b in ('ecmp','ark','ark_literal') for p in ('ark_literal','ark_live') if b!=p]
     for pref,target in [('', 'rescap'),('joint+', 'joint+social')]:
         pairs+=[(pref+p+s,target) for p in ('bwrh','bwrhf') for s in ('','_ack')]
         pairs+=[(target+'_ack',target)]

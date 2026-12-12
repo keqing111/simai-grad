@@ -92,6 +92,13 @@ neighbors=group(plan['primary'].specs,plan['primary'].seeds,
 fair=group([sweep,replace(sweep,load=.90)],series(5401,10),
            'count rescap social fair rack+social rack+fair joint+social joint+fair')
 
+# ARK Algorithm 1 lines 14-29. Two interpretations and an active-set control.
+# The unscaled run borrows its unchanged controls from unscaled16.
+releases={
+    'release16':replace(plan['match16'],policies=('ecmp','ark','ark_literal','ark_live')),
+    'releasefull':replace(plan['unscaled16'],seeds=(20261212,),policies=('ark_literal','ark_live')),
+}
+
 
 def check_limits(g,workers,bytes_used):
     # Allow 4 KiB per request + 128 KiB metadata per cell, well above observed traces.

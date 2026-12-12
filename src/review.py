@@ -213,7 +213,7 @@ def ark_pages(b):
 
 ### 复现达到什么程度
 
-原文图 2 在 25 QPS 给出平均与 P95 分别下降 **27.3% 和 34.0%**。本次为 **{percent(rows.loc[25,'mean'])} 和 {percent(rows.loc[25,'p95'])}**，平均降幅最高点在 {peak} QPS。30 QPS 时原文给出 13.8% 和 12.4%，本次为 {percent(rows.loc[30,'mean'])} 和 {percent(rows.loc[30,'p95'])}。这里只使用一个种子，不能将差异归因于某一个参数。
+[原文图 2](https://arxiv.org/pdf/2610.41160#page=5)在 25 QPS 给出平均与 P95 分别下降 **27.3% 和 34.0%**。本次为 **{percent(rows.loc[25,'mean'])} 和 {percent(rows.loc[25,'p95'])}**，平均降幅最高点在 {peak} QPS。30 QPS 时原文给出 13.8% 和 12.4%，本次为 {percent(rows.loc[30,'mean'])} 和 {percent(rows.loc[30,'p95'])}。这里只使用一个种子，不能将差异归因于某一个参数。
 
 采用截断的秩 Zipf 分布，指数 0.7，秩加 999 得到 token 数。该种子平均 {tokens.mean():,.1f} token，合计 {sizes.sum()/1e12:.3f} TB，{(sizes>2**32).sum()} 条流超过 4 GiB。论文给出分布范围和近似均值，未提供相同随机记录。详见[复现原表](../results/paper.csv)。
 """,'dense')

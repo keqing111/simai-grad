@@ -14,6 +14,7 @@ mode.add_argument('--mixed',action='store_true')
 mode.add_argument('--comparison',action='store_true')
 mode.add_argument('--step',action='store_true')
 mode.add_argument('--fair',action='store_true')
+mode.add_argument('--release',action='store_true')
 opt=cli.parse_args()
 variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
@@ -33,7 +34,30 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.fair:
+if opt.release:
+    routing='bool literal_release=false, track_live=false;\n'+routing
+    hook='    auto split=policy.find('
+    routing=once(routing,hook,'''    literal_release=policy=="ark_literal";
+    track_live=policy=="ark_live";
+    if(literal_release || track_live) {
+        check(leaves==2 && !lag && !latency && !service,"requires two leaves and ideal control");
+        policy="ark";
+    }
+'''+hook)
+    hook='    auto& table=booked[domain(f)];'
+    routing=once(routing,hook,'''    if(track_live) {
+        // In the two-leaf experiment every source is attached to leaf 0.
+        check(leaf(f.src)==0 && leaf(f.dst)==1,"expected one P and one D leaf");
+        for(int k=0;k<spines;++k) if(up(f.src,k).ids.empty()) return k;
+        f.fallback=1;
+        return random(f.id,1)%spines;
+    }
+'''+hook)
+    hook='    if(pair_table() && !f.fallback) {'
+    routing=once(routing,hook,'''    if(track_live) return;
+    if(literal_release) {booked.at(domain(f)).at(f.path)=-1;return;}
+'''+hook)
+elif opt.fair:
     # Divide ideal holding costs by original payload. The new flow's size is
     # common to all candidates, so multiply every term by it to keep ns units.
     routing='bool slowdown_cost=false;\n'+routing
