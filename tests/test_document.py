@@ -31,3 +31,12 @@ def test_pdf_one_page_and_readable_when_report_dependencies_present(tmp_path):
         assert len(d)==1
         t=d[0].get_text().replace(' ','').replace('\n','')
         assert '路径与接收端' in t and '这是实验报告' in t
+
+
+def test_cover_wraps_between_phrases_and_preserves_heading(tmp_path):
+    from src.document import Book
+    b=Book(tmp_path)
+    b.page('开题设计','面向分离式推理的跨机架 KV 缓存传输协同调度','测试','cover')
+    md,html=b.compose()
+    assert '跨机架<br>KV 缓存传输协同调度' in html
+    assert md.startswith('# 面向分离式推理的跨机架 KV 缓存传输协同调度') and '<br>' not in md

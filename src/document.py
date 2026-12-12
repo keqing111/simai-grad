@@ -31,14 +31,18 @@ class Book:
         document=[]
         parts=[]
         for no,(kicker,title,body,kind) in enumerate(self.pages,1):
-            document.append(f'## {no:02d}　{title}\n\n{body}')
+            heading=f'## {no:02d}　{title}' if kind!='cover' else f'# {title}'
+            document.append(f'{heading}\n\n*{kicker}*\n\n{body}')
             content=markdown(body,extensions=['tables','fenced_code','sane_lists'])
             content=content.replace('href="../','href="'+PUBLIC)
             content=content.replace('<p><em>','<p class="caption"><em>')
             content=content.replace('<p><img','<p class="graphic"><img')
             section=f'<section class="{kind}" id="p{no}"><div class="kicker">{html.escape(kicker)}</div>'
-            parts.append(section+f'<h1>{html.escape(title)}</h1>'+content+'</section>')
-        md='# 面向分离式推理的跨机架 KV 缓存传输调度\n\n'+'\n\n---\n\n'.join(document)+'\n'
+            title_html=html.escape(title)
+            if kind=='cover':title_html=title_html.replace('跨机架 KV','跨机架<br>KV')
+            parts.append(section+f'<h1>{title_html}</h1>'+content+'</section>')
+        first='' if self.pages and self.pages[0][-1]=='cover' else '# 面向分离式推理的跨机架 KV 缓存传输调度\n\n'
+        md=first+'\n\n---\n\n'.join(document)+'\n'
         css=(ROOT/'tools/report.css').read_text().replace('__FONT__',(ROOT/'build/font').as_uri())
         page='<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
         page+='<title>面向分离式推理的跨机架 KV 缓存传输调度</title><style>'+css+'</style></head>'

@@ -33,9 +33,11 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 
 ## 研究资料
 
+- [选题依据与实验设计 PDF](reports/proposal.pdf)和[在线可读版](reports/proposal.md)
 - [文献地图与备选方向](docs/literature.md)和 [36 条 BibTeX](papers/references.bib)
 - [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)
 - [事先确定的比较规则](docs/experiment_protocol.md)、[Mooncake 请求轨迹的用法](docs/traces.md)
+- [BWR 直接先例和额外强基线](docs/neighbors.md)、[独立重算与混合业务](docs/diagnostics.md)
 
 ## 复现主实验
 
@@ -64,3 +66,11 @@ python3 -m src.explorer --tags dev pilot_ark --name development.html
 ```
 
 用浏览器打开 reports/development.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。
+
+生成选题依据只需要随仓库提供的预实验表。PDF 使用 Noto Sans CJK SC。字体与授权文件经 SHA-256 校验后留在本地。
+
+```bash
+python3 -m pip install -r requirements-report.txt
+python3 tools/fonts.py
+python3 -m src.review --pdf
+```

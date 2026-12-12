@@ -123,3 +123,37 @@ def intervals(rows):
         g.dot(x(p),y,c,8.5)
         g.label(985,y+7,f'{p:+.1f}%',c,22,'end',True)
     return g.end()
+
+
+def heatmap(ecmp,ark,duration):
+    a,b=map(lambda q:np.asarray(q,dtype=float),(ecmp,ark))
+    if (a.shape!=b.shape or a.ndim!=2 or a.shape[0]!=4 or not a.shape[1] or duration<=0
+        or not np.isfinite([a,b]).all() or min(a.min(),b.min())<0):
+        raise ValueError('expected nonnegative active counts on four spines')
+    limit=max(1,ceil(max(a.max(),b.max())))
+    g=Svg(405,'25 QPS 下各脊路径的平均在途流数')
+    def color(v):
+        cool=np.array([237,245,246.])
+        mid=np.array([19,143,132.])
+        deep=np.array([15,45,74.])
+        x=v/limit*2
+        c=cool*(1-x)+x*mid if x<1 else mid*(2-x)+(x-1)*deep
+        return '#%02x%02x%02x'%tuple(int(round(t)) for t in c)
+    g.label(4,28,'每条脊路径的平均在途流数',INK,22,bold=True)
+    for j in range(100):g.box(590+3*j,9,3.1,17,color(limit*j/99),0)
+    g.label(577,26,'0',MUTED,18,'end')
+    g.label(906,26,str(limit),MUTED,18)
+    left=139
+    width=826/a.shape[1]
+    for n,(name,matrix) in enumerate([('ECMP',a),('ARK',b)]):
+        base=48+154*n
+        g.label(6,base+70,name,NAVY,20,bold=True)
+        for k,band in enumerate(matrix):
+            g.label(left-12,base+32*k+22,'脊 '+str(k+1),MUTED,17,'end')
+            for j,v in enumerate(band):g.box(left+j*width,base+k*32,width+.19,30,color(v),0)
+    for j in range(6):
+        x=left+826*j/5
+        g.line(x,337,x,344,MUTED)
+        g.label(x,367,f'{j*duration/5:.1f}',MUTED,18,'middle')
+    g.label(553,397,'自首条请求到达后的仿真时间（秒）',MUTED,19,'middle')
+    return g.end()
