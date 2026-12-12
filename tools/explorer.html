@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>KV 缓存迁移实验台 · SimAI</title>
+<style>
+:root{--ink:#102f43;--muted:#4c6774;--accent:#057568;--dim:#e6f5f1;--warm:#b14b21;--border:#dce5e8;--paper:#fff;--bg:#eff4f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1270px;margin:auto;padding:0 30px}header{background:var(--ink);color:#fff}
+header>div{display:flex;align-items:center;justify-content:space-between;gap:25px;padding-top:24px;padding-bottom:28px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,4vw,33px);font-weight:650;letter-spacing:.02em;line-height:1.55}
+header small{color:#83e1cc;letter-spacing:.14em;font:600 12px/2 system-ui,sans-serif}header p{color:#cfdee4;font-size:14px}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #c3d3d9;border-radius:6px;background:white;padding:6px 11px}
+button:hover{background:var(--dim);border-color:var(--accent)}button:focus-visible,select:focus-visible{outline:3px solid #da972a;outline-offset:3px}
+select{display:block;width:100%;min-height:41px;font-size:14px;margin-top:5px}button[disabled]{opacity:.4;cursor:default}
+.card{padding:20px 23px;background:var(--paper);border:1px solid var(--border);border-radius:11px}
+.filters{display:grid;grid-template-columns:1.18fr 1.55fr 1fr 1fr 1fr;gap:14px}label,.meta,footer,.small,.key{color:var(--muted);font-size:13px}
+#summary{margin-top:11px;color:var(--muted);font-size:14px}.actions,.barhead,.key,.pairs,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.actions{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}.actions button{font-size:13px}
+#csv{margin-left:auto;color:var(--accent)}.card,.numbers{margin-top:18px}.numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.block{border-radius:9px;border:1px solid var(--border);padding:16px 21px;background:#fff}.block strong{display:block;font-weight:650;font-size:clamp(21px,3vw,30px);line-height:1.55}
+.block:first-child{background:var(--dim);border-color:#bfdcd6}.block:first-child strong,.good{color:var(--accent)}.bad,.block:first-child strong.bad{color:var(--warm)}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:17px;align-items:start}.barhead{justify-content:space-between;margin-bottom:13px}
+h2{font-size:18px;font-weight:650}.legend{font-size:12px;color:var(--muted)}.legend span:before{content:"";display:inline-block;background:var(--accent);width:9px;height:9px;margin-right:5px;border-radius:2px}
+.legend span:first-child:before{background:#315a7a}.key code,.bar code,td code,code{font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace}
+.bar{display:grid;grid-template-columns:128px minmax(20px,1fr) 86px;align-items:center;gap:10px;margin:9px 0;width:100%;padding:3px 0;border:0;text-align:left}
+.bar code{overflow-wrap:anywhere}.track{height:13px;background:#f0f4f6;border-radius:2px}.track i{display:block;height:100%;background:#bdced6;border-radius:2px}
+.bar.base .track i{background:#315a7a}.bar.method .track i{background:var(--accent)}.bar.base,.bar.method{font-weight:700}.bar b{font-size:13px;text-align:right;font-weight:500}
+.caption{font-size:13px;margin-top:15px;color:var(--muted);line-height:1.8}.panel{padding:15px;background:#f2f7f8;font-size:13px;margin-top:13px;border-radius:6px}
+.panel b{display:block;margin-bottom:3px}.paired{display:grid;grid-template-columns:75px 1fr 69px;align-items:center;gap:8px;font-size:13px;margin:11px 0}
+.paired b{text-align:right}.delta{background:linear-gradient(90deg,transparent calc(50% - .5px),#a3b7c1 50%,transparent calc(50% + .5px));height:24px;position:relative}
+.delta i{position:absolute;height:12px;top:6px;background:var(--accent);border-radius:2px}.delta.negative i{background:var(--warm)}
+aside h3{font-size:16px;margin-top:18px}.matrix{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+td,th{padding:9px 11px;border-bottom:1px solid var(--border);text-align:right}th{background:#f0f5f7;font-weight:600}td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}tr.on{background:#e9f7f4}tr.old{background:#edf3fa}footer{padding:20px 2px 34px}noscript{display:block;padding:20px}
+@media(max-width:950px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.numbers{grid-template-columns:repeat(2,minmax(0,1fr))}header svg{width:160px}}
+@media(max-width:620px){main,header>div{padding-left:13px;padding-right:13px}.filters{grid-template-columns:1fr;gap:9px}header svg{display:none}.card{padding:15px}.block{padding:12px}.bar{grid-template-columns:108px 1fr 70px;gap:6px}.bar code{font-size:12px}#csv{margin-left:0}.numbers{gap:8px}.meta{overflow-wrap:anywhere}.grid{gap:0}button,select{min-width:0}}
+@media print{.actions,header svg{display:none}.card,.block{break-inside:avoid}.grid{display:block}body{background:white}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><div>
+<div><small>SIMAI  /  DATACENTER NETWORKS</small><h1>KV 缓存迁移实验台</h1><p>比较分离式推理中从调度就绪到最后一次确认的传输时间。</p></div>
+<svg width="217" height="89" viewBox="0 0 216 90" fill="none" aria-label="两层叶脊网络示意图">
+<g stroke="#507488" stroke-width="1.4"><path d="M48 61L24 16M48 61L80 16M48 61L136 16M48 61L192 16M168 61L24 16M168 61L80 16M168 61L136 16M168 61L192 16M48 61L19 83M48 61L78 83M168 61L138 83M168 61L197 83"/></g>
+<path d="M19 83L48 61L136 16L168 61L197 83" stroke="#67dfc7" stroke-width="3"/>
+<g fill="#e4edf2"><rect x="4" y="8" width="40" height="16" rx="4"/><rect x="60" y="8" width="40" height="16" rx="4"/><rect x="172" y="8" width="40" height="16" rx="4"/><circle cx="78" cy="83" r="4"/><circle cx="138" cy="83" r="4"/></g>
+<g fill="#67dfc7"><rect x="116" y="8" width="40" height="16" rx="4"/><rect x="27" y="54" width="42" height="14" rx="4"/><rect x="147" y="54" width="42" height="14" rx="4"/><circle cx="19" cy="83" r="5"/><circle cx="197" cy="83" r="5"/></g></svg>
+</div></header>
+<main>
+<noscript>此页需要浏览器启用 JavaScript。对应 CSV 文件可直接使用电子表格软件打开。</noscript>
+<section class="card">
+<div class="filters">
+<label>实验组<select id="group"></select></label><label>实验条件<select id="case"></select></label>
+<label>比较指标<select id="metric"></select></label><label>基准方法<select id="base"></select></label><label>比较方法<select id="method"></select></label>
+</div>
+<p id="summary"></p>
+<div class="actions"><span class="small">快速比较</span><button id="paths">固定接收端选路</button><button id="joint">两阶段与联合调度</button><button id="ecmp">相对 ECMP</button><button id="csv">导出本组 CSV ↓</button></div>
+</section>
+<section class="numbers" aria-live="polite">
+<div class="block"><div class="meta" id="rateLabel">平均耗时降幅</div><strong id="rate"></strong><div class="meta" id="wins"></div></div>
+<div class="block"><div class="meta">基准均值</div><strong id="before"></strong><div class="meta" id="from"></div></div>
+<div class="block"><div class="meta">比较方法均值</div><strong id="after"></strong><div class="meta" id="to"></div></div>
+<div class="block"><div class="meta">字节规模</div><strong id="scale"></strong><div class="meta" id="caution"></div></div>
+</section>
+<div class="grid">
+<section class="card"><div class="barhead"><h2 id="barsTitle"></h2><div class="legend"><span>基准</span><span>比较方法</span></div></div>
+<div id="bars"></div><p class="caption">按同一实验条件下的种子均值排序，越短越好。点击任一条形可切换比较方法。</p></section>
+<aside class="card"><div class="barhead"><h2>逐种子相对降幅</h2><div class="legend">左侧较差 · 右侧较好</div></div>
+<div id="pairs"></div><p class="caption" id="pairNote"></p><h3>如何解读这两个方法</h3><div class="panel" id="aboutBase"></div><div class="panel" id="aboutMethod"></div><p id="warning" class="caption"></p></aside>
+</div>
+<section class="card"><div class="barhead"><h2>方法明细</h2><span class="small">各次实验先算分位数，再跨种子取平均</span></div><div class="matrix"><table><thead id="head"></thead><tbody id="values"></tbody></table></div></section>
+<footer>所有数据来自 SimAI 网络仿真。FCT 只覆盖网络阶段。曲线和表格不能直接解释为真实推理吞吐或首 token 时延。页面可离线打开，无需联网。</footer>
+</main>
+<script id="data" type="application/json">__PANEL_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=JSON.parse($('data').textContent);
+const titles=['平均 FCT','P95 FCT','P99 FCT','发送量','含附加代价的均值','含附加代价的 P95'];
+const methods={
+ecmp:'每个队列对随机选择源端口，由交换机哈希转发。',
+ark:'有向叶对分表，预留最小空闲脊。脊全部已预留时随机回退。',
+ark_rand:'有向叶对分表，在空闲脊之间随机选择。全忙时随机回退。',
+ark_global:'跨叶对共用一张预留表，全忙时随机回退。',
+ff:'优先两段同时空闲的路径，否则随机回退。',
+src:'按源叶上联活跃流数分配。',dst:'按目的叶下联活跃流数分配。',
+p2c:'随机抽两条路径，在两者中比较两段链路在途流数。',
+count:'比较两段有向链路的在途流数和速率。联合调度还会计入接收网卡。',
+work:'按尚未完成的整流字节量估计竞争。',cap:'将每条活跃流的登记大小截断到新流大小，估计服务时间。',
+reswork:'用虚拟服务时钟估计剩余字节量，不做大小截断。',
+rescap:'按链路估计剩余字节，将每条旧流的贡献截断到新流大小，最小化瓶颈服务时间。',
+social:'同时考虑四段中最慢的服务时间和对每条旧流的额外影响。同一旧流只计一次。',
+socialcap:'考虑对其他流的影响，使用登记长度，省去进度估计。',
+self:'以四段服务时间中的最大值计价，省去对其他流的影响。',
+repeat:'在每段链路累计对其他流的影响，同一旧流可能重复计入。'};
+const stages={joint:'接收端与路径一起选择。',jsq:'取接收网卡在途流最少的候选，再选路。',rack:'先按接收网卡在途流数选择，再按机架在途总数破平，最后选路。',joincap:'按接收网卡截断需求选端后再选路。',netkv:'在同网络层级内，按有效字节、同源在途数与外部代价选择解码端，再选路。'};
+const desc=name=>{let parts=name.split('+');let last=parts.pop();return (stages[parts[0]]||'固定第一候选。')+(methods[last]||last)};
+const fmt=(v,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const mean=xs=>xs.reduce((t,x)=>t+x,0)/xs.length;
+const pct=v=>(v>0?'+':'')+fmt(v,1)+'%';
+function set(id,opts,current){
+ const x=$(id); x.replaceChildren(...opts.map(([v,t])=>new Option(t,v)));
+ if(opts.some(([v])=>String(v)===String(current))) x.value=current;
+}
+let panel;
+function group(){
+ const a=all.map((p,i)=>[i,p]).filter(([,p])=>p.tag===$('group').value);
+ set('case',a.map(([i,p])=>[i,p.name])); config();
+}
+function config(){
+ panel=all[+$('case').value];const a=Object.keys(panel.data),both='joint+social';
+ const has=k=>a.includes(k), each=a.map(x=>[x,x]);
+ let prev=panel.tag===lastGroup, b=prev?$('base').value:'',m=prev?$('method').value:'';
+ if(!has(b)||!has(m)){b=has('rack+social')?'rack+social':has('rack+rescap')?'rack+rescap':has('ecmp')?'ecmp':a[0];
+ m=has(both)?both:has('ark')?'ark':a[a.length-1]}
+ lastGroup=panel.tag;
+ set('base',each,b);set('method',each,m);
+ set('metric',titles.slice(0,panel.data[a[0]][0].length).map((t,i)=>[i,t]),$('metric').value||'0');
+ $('summary').textContent=panel.note;
+ $('paths').disabled=!has('rescap')||!has('ark_rand');$('joint').disabled=!has(both)||!a.some(x=>x.startsWith('rack+'));
+ $('ecmp').disabled=!has('ecmp');draw()
+}
+let lastGroup='';
+function compare(b,m){$('base').value=b;$('method').value=m;draw()}
+function draw(){
+ const i=+$('metric').value, b=$('base').value,m=$('method').value,obj=panel.data,
+ series=(k,j=i)=>obj[k].map(a=>a[j]),avg=(k,j=i)=>mean(series(k,j));
+ const arr=Object.keys(obj).sort((x,y)=>avg(x)-avg(y)), hi=avg(arr.at(-1)),before=avg(b),after=avg(m);
+ const unit=i===3?'GB':hi>10000?'ms':'μs', divisor=i===3?1e9:hi>10000?1e3:1;
+ const diff=100*(1-after/before),ds=series(b).map((v,j)=>100*(1-series(m)[j]/v)),n=ds.length;
+ $('rateLabel').textContent=titles[i]+'降幅';$('rate').textContent=pct(diff);$('rate').className=diff<0?'bad':'';
+ $('wins').textContent=ds.filter(x=>x>1e-9).length+' / '+n+' 个种子更低';
+ $('before').textContent=fmt(before/divisor)+' '+unit;$('after').textContent=fmt(after/divisor)+' '+unit;$('from').textContent=b;$('to').textContent=m;
+ $('scale').textContent=panel.scale===1?'原尺寸':'1 / '+panel.scale;
+ $('caution').textContent=panel.scale===1?'KV 字节未缩放':'字节缩放，协议时钟不变';
+ $('barsTitle').textContent=titles[i]+'（'+unit+'）';
+ $('bars').replaceChildren(...arr.map(k=>{
+  const el=document.createElement('button');el.className='bar '+(k===m?'method':k===b?'base':'');
+  el.title=desc(k);el.innerHTML='<code>'+k+'</code><span class="track"><i style="width:'+100*avg(k)/hi+'%"></i></span><b>'+fmt(avg(k)/divisor)+'</b>';
+  el.onclick=()=>compare(b,k);return el}));
+ const max=Math.max(1,...ds.map(v=>Math.abs(v)));
+ $('pairs').replaceChildren(...ds.map((v,j)=>{
+   const el=document.createElement('div');el.className='paired';const width=48*Math.abs(v)/max;
+   el.innerHTML='<span>'+panel.seeds[j]+'</span><div class="delta '+(v<0?'negative':'')+'"><i style="left:'+(v<0?50-width:50)+'%;width:'+width+'%"></i></div><b class="'+(v<0?'bad':'good')+'">'+pct(v)+'</b>';
+   return el}));
+ $('pairNote').textContent=n===1?'只有一次独立试验，无法估计跨种子不确定性。':'顶部先跨种子取均值，再计算相对降幅。图中每行单独计算，负值表示变慢或传输量增加。';
+ for(let [id,k] of [['aboutBase',b],['aboutMethod',m]]){
+  let e=document.createElement('b');e.textContent=k;$(id).replaceChildren(e,document.createTextNode(desc(k)))}
+ $('warning').textContent=b===m?'两侧为同一方法。':b.includes('+')!==m.includes('+')?'两侧的接收端选择权限不同。这里包含改变目的端的收益。':panel.tag==='mixedcache'?'有些方法通过选择更高的命中率改变了传输字节，请对照最后一列。':'每个种子下的请求到达与可行候选集合均已配对。';
+ $('head').innerHTML='<tr><th>代码</th><th>所选指标降幅</th><th>平均 FCT · ms</th><th>P95 · ms</th><th>P99 · ms</th><th>发送量 · GB</th></tr>';
+ $('values').replaceChildren(...arr.map(k=>{
+  const r=document.createElement('tr');r.className=k===m?'on':k===b?'old':'';
+  let gain=(1-avg(k)/before)*100;
+  r.innerHTML='<td><code>'+k+'</code></td><td class="'+(gain<0?'bad':'good')+'">'+(k===b?'基准':pct(gain))+'</td>'+[0,1,2,3].map(j=>'<td>'+fmt(avg(k,j)/(j===3?1e9:1000),3)+'</td>').join('');return r}));
+}
+$('group').onchange=group;$('case').onchange=config;
+for(let id of ['base','method','metric'])$(id).onchange=draw;
+$('paths').onclick=()=>compare('ark_rand','rescap');
+$('joint').onclick=()=>compare(panel.data['rack+social']?'rack+social':'rack+rescap','joint+social');
+$('ecmp').onclick=()=>compare('ecmp',$('method').value);
+$('csv').onclick=()=>{
+ const cols=['mean_us','p95_us','p99_us','bytes','mean_total_us','p95_total_us'];
+ const rows=[['policy','seed',...cols.slice(0,Object.values(panel.data)[0][0].length)]];
+ for(let [k,values] of Object.entries(panel.data))values.forEach((a,i)=>rows.push([k,panel.seeds[i],...a]));
+ const u=URL.createObjectURL(new Blob([rows.map(a=>a.join(',')).join('\n')+'\n'],{type:'text/csv'}));
+ const a=document.createElement('a');a.download=panel.tag+'-'+$('case').value+'.csv';a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)
+};
+set('group',[...new Map(all.map(p=>[p.tag,p.group]))]);group();
+</script></body></html>

@@ -56,3 +56,11 @@ python3 -m src.evaluate discover refine load shape choices timing fabric scale s
 ```
 
 只需查询实验数量时可执行 `python3 -m src.design primary scale --describe`。若要下载并提取论文，另安装 requirements-report.txt，执行 `python3 tools/papers.py`。需要联网访问原文，读取失败会记录在 papers/retrieval.tsv，不影响仿真。
+
+[独立误差检查与训练背景流协议](docs/diagnostics.md)提供可选的进度观察器和混合业务实验。浏览本地表格可以生成无需服务器的交互页面。
+
+```bash
+python3 -m src.explorer --tags dev pilot_ark --name development.html
+```
+
+用浏览器打开 reports/development.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。
