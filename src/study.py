@@ -122,8 +122,13 @@ def parallel(items, run, workers, output):
             i=futures[f]
             try:
                 results[i]=f.result()
-                print(f'{len(results)}/{len(items)}',items[i],round(results[i].get('mean_us',0),2),
-                      'us',flush=True)
+                record=results[i]
+                timing=''
+                for field,scale in [('mean_us',1),('span_us',1),('span_ns',.001)]:
+                    if field in record:
+                        timing=f'{field.split("_")[0]} {record[field]*scale:.3f} us'
+                        break
+                print(f'{len(results)}/{len(items)}',items[i],timing,flush=True)
                 write_csv(output,[results[k] for k in sorted(results)])
             except Exception as e:
                 errors.append((items[i],str(e)))
