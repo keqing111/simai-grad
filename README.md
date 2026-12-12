@@ -12,7 +12,7 @@
 - 所有机架降速时，逐分片换位在统一选序基础上再缩短 5.48%，11 胜 1 平。24 个机架降速时平均延长 0.09%，其中 11 平 1 负。不同档位的百分比不能相加。
 - 只影响 4 个机架时，组合策略与从八个统一随机排列中择优基本持平。公开的 [624 条策略记录](results/diversity/portfolio_confirm.csv)含 503 组不同输入。相同输入不重复计为独立样本。
 
-复算汇总表可执行 `python3 -m src.layout_audit --suites confirm`。按步骤生成双叶标定和独立验证的原始轨迹后可加 `--raw`，并用 `python3 -m src.layout_view` 重建逐轮页面。
+安装 Python 依赖后，在项目根目录执行 `python3 -m tools.check_allreduce`，可离线核对各组配对结果。构建 SimAI 后，用 `python3 -m tools.check_allreduce --sample 8302` 在临时目录重跑一个布局种子，核对 8 条策略记录对应的 7 个不同输入及 27,824 条 QP 完成记录。按步骤生成双叶标定和独立验证的原始轨迹后可执行 `python3 -m src.layout_audit --suites confirm --raw`，再用 `python3 -m src.layout_view` 重建逐轮页面。
 
 **更严格的同类对照**　[四组消融](docs/layout_controls.md)发现无约束随机排列的八个估值经常全平。另取 16 个全体降速布局，在同一类别内洗牌分片。等距换位比[同类随机八次择优](docs/shards_control.md)平均缩短 1.54%，16 个布局均胜出。固定类别和首分片时，等距换位有 15 个布局达到[整数下界](docs/layout_oracle.md)。该下界只覆盖所用上联模型。[分片置换与已有工作的区别](docs/layout_related.md)另列最接近的先例和仍未覆盖的条件。
 
@@ -25,6 +25,15 @@
 | 128 / 32 | 12 | 16.88% | 14.91% | 5.48% |
 | 256 / 64 | 4 | 17.34% | 16.53% | 7.69% |
 | 512 / 128 | 4 | 17.40% | 14.51% | 7.15% |
+
+**[每架 8 个端点的补充实验](docs/shards_scale.md)**　将独立分片数从 4 增至 8，每架仍有 4 条上联。下表最后一列的对照也允许在同一降速类别内换位。各组[输入及验收条件](docs/shards_protocol.md)在运行前固定。[原始记录摘要](results/diversity/shards_receipts.csv)和[配对降幅](results/diversity/shards_contrasts.csv)可逐项核对。
+
+| 端点 / 机架 | 每档布局数 | 半数降速，择序对近邻 | 全部降速，换位对择序 | 全部降速，换位对同类随机八次择优 |
+|---|---:|---:|---:|---:|
+| [256 / 32](results/diversity/shards_width.csv) | 8 | 13.27% | 9.01% | 1.60% |
+| [1,024 / 128](results/diversity/shards_large.csv) | 4 | 15.43% | 9.74% | 1.90% |
+
+1,024 端点只有 4 个布局种子，用于检查规模可行性。所有机架均降速时，换位比统一择序每次平均省约 70 微秒。本机同时运行其他实验时，[Python 线程 CPU 计时](results/diversity/shards_cost.csv)的两组规划中位数相差 16.72 毫秒。若规划完全串行、同一计划可重复使用且每次节省不变，约需复用 239 次才能摊回这部分额外计算。链路检测和计划下发另计。
 
 [边界组](results/diversity/portfolio_limits.csv)显示，不能简单停用所有降速链路。128 端点、全部机架的慢上联为 50 Gbit/s 时，在按容量比例拆分的原序上只替换映射缩短 4.13%，同时改为快路径等分则平均延长 2.18%。另用 64 KiB、1 MiB 输入，完整映射也未稳定超过比例分流的原序。
 
