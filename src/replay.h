@@ -6,6 +6,9 @@
 #include <iomanip>
 #include <random>
 #include <set>
+#include <unordered_set>
+#include <sstream>
+#include <cmath>
 #include <stdexcept>
 #include <chrono>
 #include <limits>
@@ -19,15 +22,23 @@ using Bytes = uint64_t;
 using Key = std::pair<int,int>;
 using Clock = std::chrono::steady_clock;
 static Ns now() {return Simulator::Now().GetNanoSeconds();}
-static void check(bool ok, const std::string& what) {
+static void check(bool ok, const char* what) {
     if(!ok) throw std::runtime_error(what);
 }
+struct Offer { int dst; Bytes size; Ns penalty; };
 struct Flow {
     Ns start, gap, ready=-1, finish=-1, launch=-1;
     int src,dst,fixed,job,step,id;
     Bytes size;
     int path=-1, port=0, observed=-1, fallback=0;
     uint64_t packets=0;
+    std::vector<Offer> options;
+    Ns penalty=0,estimate=-1,external=-1;
+    double at_tx=0,at_rx=0,at_up=0,at_down=0;
+    double work_left=0,impact=0;
+    Ns sample=-1;
+    int up_n=0,down_n=0,rx_n=0,tx_n=0;
+    void select(const Offer& x) {dst=x.dst; size=x.size; penalty=x.penalty;}
 };
 struct Step { std::vector<int> ids; int left=0; };
 struct Replay {
@@ -39,7 +50,25 @@ struct Replay {
     std::vector<std::unique_ptr<ASTRASimNetwork>> network;
     std::map<Key,Step> stages;
     std::map<Key,std::vector<int>> booked;
-    std::set<std::tuple<int,int,int>> ports;
+    std::unordered_set<uint64_t> ports;
+    std::vector<int16_t> spine_ids;
+    void snapshot_routes() {
+        // Topology is static within a trial. Snapshot the ECMP bucket order
+        // once, not the result of hashing any particular future flow.
+        spine_ids.assign(size_t(leaves)*hosts*spines,-1);
+        for(int a=0;a<leaves;++a) {
+            const auto& table=nextHop.at(n.Get(hosts+a));
+            for(int d=0;d<hosts;++d) if(leaf(d)!=a) {
+                const auto& v=table.at(n.Get(d));
+                check(v.size()==(size_t)spines,"unexpected next hop count");
+                for(int i=0;i<spines;++i) {
+                    int k=(int)v[i]->GetId()-hosts-leaves;
+                    check(k>=0 && k<spines,"not a spine");
+                    spine_ids[(size_t(a)*hosts+d)*spines+i]=k;
+                }
+            }
+        }
+    }
     int remaining=0;
     std::ofstream out;
     int leaf(int h) const {return h/per_leaf;}
@@ -58,52 +87,28 @@ struct Replay {
     int route(int src,int dst,int port) const {
         if(leaf(src)==leaf(dst)) return -1;
         int sw = hosts+leaf(src);
-        const auto& v=nextHop.at(n.Get(sw)).at(n.Get(dst));
-        check(v.size()==(size_t)spines,"unexpected next hop count");
         uint32_t buf[3]={serverAddress[src].Get(),serverAddress[dst].Get(),
                          (uint32_t)port | ((uint32_t)100<<16)};
-        size_t i=HostEcmpHash(reinterpret_cast<uint8_t*>(buf),12,sw)%v.size();
-        int path=(int)v.at(i)->GetId()-hosts-leaves;
-        check(path>=0 && path<spines,"not a spine");
-        return path;
+        size_t i=HostEcmpHash(reinterpret_cast<uint8_t*>(buf),12,sw)%spines;
+        return spine_ids[(size_t(leaf(src))*hosts+dst)*spines+i];
     }
     void pick_port(Flow& f, int target) {
         const int base=1024, count=65536-base;
         int offset=random(f.id)%count;
         for(int d=0;d<count;++d) {
             int p=base+(offset+d)%count;
-            if(ports.count({f.src,f.dst,p})) continue;
+            uint64_t key=(uint64_t(f.src)<<32) | (uint64_t(f.dst)<<16) | uint64_t(p);
+            if(ports.count(key)) continue;
             int path=route(f.src,f.dst,p);
             if(target<0 || target==path) {
                 f.port=p; f.path=path;
-                ports.emplace(f.src,f.dst,p);
+                ports.emplace(key);
                 return;
             }
         }
         throw std::runtime_error("source port pool exhausted");
     }
-    Key domain(const Flow& f) const {
-        return policy=="ark_global"?Key{0,0}:Key{leaf(f.src),leaf(f.dst)};
-    }
-    int choose(Flow& f) {
-        if(leaf(f.src)==leaf(f.dst)) return -1;
-        if(policy=="fixed") {
-            check(f.fixed>=0 && f.fixed<spines,"invalid fixed path");
-            return f.fixed;
-        }
-        if(policy=="ecmp") return -1;
-        if(policy=="ark" || policy=="ark_global") {
-            auto& table=booked[domain(f)];
-            if(table.empty()) table.assign(spines,-1);
-            for(int k=0;k<spines;++k) if(table[k]<0) {
-                table[k]=f.id;
-                return k;
-            }
-            f.fallback=1;
-            return random(f.id,1)%spines;
-        }
-        throw std::runtime_error("unknown policy");
-    }
+    #include "routing.h"
     static void sent(void* opaque) {
         delete static_cast<AstraSim::SendPacketEventHandlerData*>(opaque);
     }
@@ -111,8 +116,10 @@ struct Replay {
         auto& f=flows.at(id);
         check(f.ready<0,"duplicate release");
         f.ready=now();
-        pick_port(f,choose(f));
-        issue(id);
+        Ns delay=std::max(now(),next_free)-now()+service;
+        next_free=now()+delay;
+        if(delay) Simulator::Schedule(NanoSeconds(delay),&Replay::admit,this,id);
+        else admit(id);
     }
     void issue(int id) {
         auto& f=flows.at(id);
@@ -130,14 +137,12 @@ struct Replay {
               "invalid completion");
         f.finish=now(); f.launch=launched;
         if(audit && f.path>=0) check(f.observed==f.path && f.packets>0,"wrong spine");
-        if((policy=="ark" || policy=="ark_global") && f.path>=0 && !f.fallback) {
-            auto& owner=booked.at(domain(f)).at(f.path);
-            check(owner==id,"release by wrong owner");
-            owner=-1;
-        }
+        if(lag) Simulator::Schedule(NanoSeconds(lag),&Replay::release,this,id);
+        else release(id);
         out<<id<<','<<f.src<<','<<f.dst<<','<<size<<','<<f.ready<<','<<f.launch<<','
            <<f.finish<<','<<f.path<<','<<f.observed<<','<<f.port<<','<<f.packets
-           <<','<<f.fallback<<','<<f.job<<','<<f.step<<'\n';
+           <<','<<f.fallback<<','<<f.job<<','<<f.step<<','<<f.up_n<<','<<f.down_n<<','
+           <<f.rx_n<<','<<f.tx_n<<','<<f.penalty<<','<<f.estimate<<','<<f.external<<'\n';
         if(f.job>=0 && --stages.at({f.job,f.step}).left==0) {
             auto next=stages.find({f.job,f.step+1});
             if(next!=stages.end()) for(int j: next->second.ids) {
@@ -166,8 +171,22 @@ struct Replay {
         seed=std::stoull(argv[5]);audit=std::stoi(argv[6])!=0;
         check(std::ifstream("topo.txt").good() && std::ifstream("SimAI.conf").good(),"missing input");
         std::ifstream input("traffic.txt");
-        Flow f{};
-        while(input>>f.start>>f.src>>f.dst>>f.size>>f.fixed>>f.job>>f.step>>f.gap) {
+        init_policy(argc,argv);
+        std::string line;
+        while(std::getline(input,line)) {
+            Flow f{};
+            std::istringstream row(line);
+            check(bool(row>>f.start>>f.src>>f.dst>>f.size>>f.fixed>>f.job>>f.step>>f.gap),
+                  "short traffic record");
+            Offer opt{};
+            while(row>>opt.dst) {
+                check(bool(row>>opt.size>>opt.penalty) && opt.penalty>=0 && opt.size>0 &&
+                      opt.dst>=0 && opt.dst<hosts && opt.dst!=f.src, "bad decoder");
+                f.options.push_back(opt);
+            }
+            check(row.eof(),"trailing data");
+            if(f.options.empty()) f.options.push_back({f.dst,f.size,0});
+            check(f.dst==f.options.front().dst && f.size==f.options.front().size,"bad first choice");
             f.id=flows.size();
             check(f.src>=0 && f.dst>=0 && f.src<hosts && f.dst<hosts && f.src!=f.dst &&
                   f.size>0 && f.start>=0 && f.gap>=0 && f.step>=0,"bad traffic row");
@@ -185,13 +204,15 @@ struct Replay {
         RngSeedManager::SetSeed(1);
         RngSeedManager::SetRun(seed+1);
         std::srand(seed);
-// MTP defaults to ByExecutionTime even when given one worker.
+        // MTP defaults to ByExecutionTime even when given one worker.
         // Use ns-3's sequential implementation and parallelize separate trials.
         GlobalValue::Bind("SimulatorImplementationType",StringValue("ns3::DefaultSimulatorImpl"));
         check(main1("./topo.txt","./SimAI.conf")==0,"setup failed");
         check(Time::GetResolution()==Time::NS,"expected nanosecond timebase");
         check(node_num==static_cast<uint32_t>(hosts+leaves+spines) && nvswitch_num==0,
               "topology mismatch");
+        snapshot_routes();
+        ports.reserve(4096);
         for(int i=0;i<hosts;++i) network.emplace_back(new ASTRASimNetwork(i,0));
         if(audit) for(int l=0;l<leaves;++l) for(int s=0;s<spines;++s) {
             auto sw=n.Get(hosts+l);
@@ -201,11 +222,16 @@ struct Replay {
             check(ok,"cannot attach packet observer");
         }
         out.open("flows.csv");
-        out<<"id,src,dst,bytes,ready_ns,launch_ns,finish_ns,path,observed,port,packets,fallback,job,step\n";
+        out<<"id,src,dst,bytes,ready_ns,launch_ns,finish_ns,path,observed,port,packets,fallback,job,step,up_n,down_n,rx_n,tx_n,penalty_ns,estimate_ns,external_ns\n";
         for(const auto& x:flows) if(!x.step)
             Simulator::Schedule(NanoSeconds(x.start),&Replay::start,this,x.id);
         Simulator::Run();
         out.close();
+        std::ofstream clockout("schedule_ns.txt");
+        for(auto t:cpu) clockout<<t<<'\n';
+        if(!lag) {
+            for(const auto& a:links) check(a.ids.empty() && !a.bytes,"active flow left");
+        }
         check(!remaining && sentHash.empty() && sender_src_port_map.empty() &&
               waiting_to_sent_callback.empty() && waiting_to_notify_receiver.empty() &&
               sent_chunksize.empty() && received_chunksize.empty(), "incomplete replay");

@@ -13,6 +13,14 @@ SIMAISRC = Path(os.environ.get('SIMAI_SOURCE', ROOT.parent/'SimAI-clean')).resol
 
 
 @dataclass(frozen=True)
+class Offer:
+    """Eligible decoder, effective uncached KV bytes and supplied delay estimate."""
+    dst: int
+    size: int
+    penalty_ns: int = 0
+
+
+@dataclass(frozen=True)
 class Flow:
     start_ns: int
     src: int
@@ -22,6 +30,7 @@ class Flow:
     job: int = -1
     step: int = 0
     gap_ns: int = 0
+    offers: tuple[Offer, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,7 +91,14 @@ def render(fab, flows):
             raise ValueError(f'invalid flow {f}')
         if f.step and f.job<0:
             raise ValueError('steps require a job')
-        lines.append(f'{f.start_ns} {f.src} {f.dst} {f.size} {f.path} {f.job} {f.step} {f.gap_ns}')
+        if f.offers:
+            a=f.offers[0]
+            if ((a.dst,a.size)!=(f.dst,f.size) or len({x.dst for x in f.offers})!=len(f.offers)
+                or any(x.size<=0 or x.penalty_ns<0 or x.dst==f.src or not 0<=x.dst<fab.hosts
+                       for x in f.offers)):
+                raise ValueError('invalid candidates')
+        choices=''.join(f' {x.dst} {x.size} {x.penalty_ns}' for x in f.offers)
+        lines.append(f'{f.start_ns} {f.src} {f.dst} {f.size} {f.path} {f.job} {f.step} {f.gap_ns}{choices}')
     return '\n'.join(lines)+'\n'
 
 
@@ -94,8 +110,8 @@ def simulate(work, fab, flows, policy, *, seed=1, audit=False, cc=1, mtu=9000,
     (work/'traffic.txt').write_text(stream)
     (work/'topo.txt').write_text(fab.topology())
     make_config(work,cc,mtu,window)
-    args=[str(binary),policy,str(fab.leaves),str(fab.per_leaf),str(fab.spines),
-          str(seed),str(int(audit)),*(extra or [])]
+    args=[str(Path(binary).resolve()),policy,str(fab.leaves),str(fab.per_leaf),str(fab.spines),
+          str(seed),str(int(audit)),*map(str,(extra or []))]
     with (work/'console.log').open('wb') as out:
         p = subprocess.run(args, cwd=work, stdout=out,stderr=subprocess.STDOUT,
                            env={**os.environ,'AS_SEND_LAT':str(send_us),'AS_NVLS_ENABLE':'0'},
@@ -108,12 +124,16 @@ def simulate(work, fab, flows, policy, *, seed=1, audit=False, cc=1, mtu=9000,
     if len(rows)!=len(flows):
         raise RuntimeError('missing completion')
     for i,(r,f) in enumerate(zip(rows,flows)):
-        if (r['id'],r['src'],r['dst'],r['bytes'])!=(i,f.src,f.dst,f.size):
+        eligible=f.offers or (Offer(f.dst,f.size),)
+        if '+' not in policy:
+            eligible=eligible[:1]
+        chosen=Offer(r['dst'],r['bytes'],r.get('penalty_ns',0))
+        if (r['id'],r['src'])!=(i,f.src) or chosen not in eligible:
             raise RuntimeError('flow mismatch')
         if not f.step and r['ready_ns']!=f.start_ns:
             raise RuntimeError('flow start mismatch')
         if not (f.start_ns<=r['ready_ns']<=r['launch_ns']<r['finish_ns']):
             raise RuntimeError('causality violation')
-        if audit and r['path']>=0 and (r['path']!=r['observed'] or r['packets']<(f.size+mtu-1)//mtu):
+        if audit and r['path']>=0 and (r['path']!=r['observed'] or r['packets']<(chosen.size+mtu-1)//mtu):
             raise RuntimeError('forwarding mismatch')
     return rows

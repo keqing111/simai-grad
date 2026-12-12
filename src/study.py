@@ -81,7 +81,7 @@ def execute(work, fab, flows, policy, seed, *, binary=BIN, **kwargs):
     path=work/'manifest.json'
     if path.exists():
         obj=json.loads(path.read_text())
-        if obj['input_signature']!=signature or obj['hashes']!={k:sha(work/k) for k in files}:
+        if obj['input_signature']!=signature or obj['executable_sha']!=sha(binary) or obj['hashes']!={k:sha(work/k) for k in files}:
             raise ValueError(f'stale or changed cache in {work}')
         return obj['summary']
     start=time.monotonic()
