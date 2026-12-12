@@ -65,13 +65,13 @@ def combination(book,primary,main,rep):
     part=stats.loc['interaction_rescap_social']
     four=hold.loc[4,'interaction_rescap_social']
     book.page('组合归因　/　同种子差分','更细的评分能否提高联合选择的价值',f"""
-在同一种评分下，从分步选择换成联合搜索，平均 FCT 节省多少？记这项差值为 D。用两种评分的 D 做第二次相减，可估计组合的交互。下表单位均为 μs，括号内为种子配对 95% 区间。
+每行按评分名称分组，用分步方案的平均 FCT 减去联合方案的平均 FCT，记作 D。两行 D 之差衡量整套规则的交互。下表单位均为 μs，括号内为种子配对 95% 区间。
 
 ### 先做事后分解，重用主组的 12 个种子
 
 {grid(['评分','固定端','分步','联合','D 与区间'],rows)}
 
-从 count 换成 social，联合搜索的额外节省为 **{estimate(key)} μs**。每次去掉一个种子，结果在 {us(key.loo_min)} 至 {us(key.loo_max)} μs 之间。单看从 rescap 到 social 这一步，额外节省为 **{estimate(part)} μs**。
+从 count 换成 social，D 增加 **{estimate(key)} μs**。每次去掉一个种子，结果在 {us(key.loo_min)} 至 {us(key.loo_max)} μs 之间。从 rescap 换成 social，D 增加 **{estimate(part)} μs**。
 
 从 rack+count 到 joint+social 总共节省 {us(stats.loc['switch_both'].saving_us)} μs。先换评分和先换选择顺序各占一半权重时，评分分摊 {us(stats.loc['order_average_cost'].saving_us)} μs，选择分摊 {us(stats.loc['order_average_joint'].saving_us)} μs。交互已包含在总量中。
 
@@ -81,7 +81,7 @@ def combination(book,primary,main,rep):
 
 按[事前写下的复验规则](../docs/interaction.md)，看四候选的平均交互。点估计为 **{us(four.saving_us)} μs**，{direction(four.ci_low,four.ci_high)}。各候选数量共用八个种子。该组每次 1,024 条请求，缺少 rack+count，无法独立检验换掉计数的完整交互。
 
-单候选时，分步和联合的 social 应逐流相同。rescap 的联合实现还会把接收网卡纳入瓶颈项，所以两者的 D 未必同时为零。交互反映整条策略链的变化。单独看旧流代价还须参照 joint+self。
+count 和 rescap 的联合实现都额外把接收网卡纳入瓶颈项，单候选时 D 也可能非零。social 在两种方案中都评价四段，单候选时应逐流相同。下一页固定四段评分范围，分别检验进度估计和旧流影响。
 
 [主组交互表](../results/interaction.csv) · [候选数量复验](../results/interaction_choices.csv)
 """,'dense')

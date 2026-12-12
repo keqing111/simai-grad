@@ -149,12 +149,12 @@ def release_lines(d,scale):
 
 
 def release_page(book):
-    from .release import combined
+    from .release import combined,full_decisions
     from .findings import study,compare
     f=combined()
     g=study('release16')
-    d=table('decisions/releasefull').set_index('policy')
-    raw,active=d.loc['ark_literal'],d.loc['ark_live']
+    d=full_decisions(f).set_index('policy',verify_integrity=True)
+    owner,raw,active=d.loc['ark'],d.loc['ark_literal'],d.loc['ark_live']
     rows=release_lines(f,'原量')+release_lines(g,'1/128')
     a,b=[compare(g,('ark',variant)) for variant in ('ark_literal','ark_live')]
     book.page('复现敏感性　/　预留表释放','若回退流先完成，谁能清空预留',f"""
@@ -170,7 +170,7 @@ def release_page(book):
 
 ### 控制表的空闲与真实占用
 
-在原量组，持有者规则有 181 次获得预留时路径仍有传输，其中 17 次有其他空闲脊可选。字面清除有 {int(raw.assigned_busy)} 次获得预留时路径未空，末次接纳前有 {int(raw.unowned_release)} 个完成事件清除了其他流的记录。按实际占用判断时，仍忙却成功预留的次数为 {int(active.assigned_busy)}。
+原量组中，[持有者规则](../results/decisions/unscaled16.csv)选中繁忙脊 {int(owner.busy)} 次，扣除 {int(owner.fallback)} 次全忙回退，有 {int(owner.assigned_busy)} 次获得预留时路径仍有传输，其中 {int(owner.avoidable)} 次有其他空闲脊可选。[字面清除](../results/decisions/releasefull.csv)有 {int(raw.assigned_busy)} 次获得预留时路径未空，末次接纳前有 {int(raw.unowned_release)} 个完成事件清除了其他流的记录。按实际占用判断时，仍忙却成功预留的次数为 {int(active.assigned_busy)}。
 
 相对持有者规则，六个缩放种子中字面清除的平均降幅为 {percent(a['gain_pct'])}，95% 区间为 {ci(a)}。按实际占用的对应数字为 {percent(b['gain_pct'])}，区间为 {ci(b)}。
 

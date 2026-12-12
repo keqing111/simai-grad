@@ -29,10 +29,11 @@
 
 ~~~bash
 python3 tools/build_probe.py --release
-python3 -m pytest -q checks/release_tests.py tests/test_release.py
+python3 -m pytest -q checks/release_tests.py tests/test_release.py tests/test_release_audit.py
 python3 -m src.release --tag release16 --workers 3
 python3 -m src.release --tag releasefull --workers 2
 python3 -m src.evaluate release16 releasefull --raw
 # 同一目录中完成 unscaled16、match16 后
+python3 -m src.diagnostics unscaled16
 python3 -m src.release
 ~~~
