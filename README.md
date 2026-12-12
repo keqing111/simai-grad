@@ -16,6 +16,8 @@
 
 **更严格的同类对照**　[四组消融](docs/layout_controls.md)发现无约束随机排列的八个估值经常全平。另取 16 个全体降速布局，在同一类别内洗牌分片。等距换位比[同类随机八次择优](docs/shards_control.md)平均缩短 1.54%，16 个布局均胜出。固定类别和首分片时，等距换位有 15 个布局达到[整数下界](docs/layout_oracle.md)。该下界只覆盖所用上联模型。[分片置换与已有工作的区别](docs/layout_related.md)另列最接近的先例和仍未覆盖的条件。
 
+[更简单的换位规则](docs/layout_swap.md)也有效。采用同类内步长 1 的循环换位，实测比统一择序快 5.60%，与等距换位各胜 8 次。可支持的结论是同类内协调换位有价值，具体偏移公式尚未分出稳定优劣。
+
 **规模与适用边界**　[首轮及开发组审计](results/diversity/portfolio_audit.csv)核对 1,955 条策略记录，含 720 条双叶标定。以下均在快路径等分、4 MiB、慢上联 25 Gbit/s 下比较。降幅按布局配对，未将四档条件混在一起估计。详见[完整配对表](results/diversity/portfolio_pairs.csv)。
 
 | 端点 / 机架 | 每档布局数 | 半数降速，统一择序对原序 | 半数降速，统一择序对近邻 | 全部降速，换位对统一择序 |
@@ -92,7 +94,7 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 
 ## 研究资料
 
-- [硕士论文六章结构、两项贡献与答辩证据](docs/thesis.md)
+- [KV 传输方向的论文结构与答辩证据](docs/thesis.md)
 - [文献地图与备选方向](docs/literature.md)和 [59 条 BibTeX](papers/references.bib)
 - [五条实验线的预实验](docs/pilots.md)、[控制器机制和消融](docs/model.md)
 - [事先确定的比较规则](docs/experiment_protocol.md)、[Mooncake 请求轨迹的用法](docs/traces.md)
@@ -101,11 +103,13 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 - [四段链路口径一致的独立复验](docs/factorial.md)
 - [从汇总表重算、从输入重跑和全量复验](docs/reproduce.md)
 
-查看各组的计划数、汇总表已有行数和审计通过数可运行 `python3 -m src.closure --status`。对五种策略做一次全新的 SimAI 对照复跑可运行 `python3 -m src.closure --sample 3101`。复跑使用独立目录，核对实际出口、QP 记录和流完成时间。单个种子只用来核对程序，主结论使用全部配对种子。
+查看 KV 研究及其预实验的计划数、汇总表已有行数和审计通过数可运行 `python3 -m src.closure --status`。对五种策略做一次全新的 SimAI 对照复跑可运行 `python3 -m src.closure --sample 3101`。复跑使用独立目录，核对实际出口、QP 记录和流完成时间。单个种子只用来核对程序，主结论使用全部配对种子。
 
-## 复现主实验
+## 复现 KV 研究
 
-在空的 runs 目录中运行。每个命令可独立执行。已有原始记录时默认核对哈希后复用，变更输入或可执行文件会拒绝复用。完整实验计算量高，可先只跑测试和上面的缩小样例。下面的 --raw 还会逐个复核 SimAI 的 QP 完成日志和输入。只下载 GitHub 汇总表时可以省略 --raw，使用已完成的组名重新计算统计量。
+只有公开表格时，用 `python3 -m src.ark_summary` 重建 ARK 章节，或用 `python3 -m src.evaluate primary` 重算主组。离线交互页的生成方法见下方。需要从头跑完整验证时，按[全量复验文档](docs/reproduce.md)使用独立目录。
+
+以下命令演示怎样分组运行。先完成准备阶段的原生样例、上面的 pilots 和两条 study 命令，它们产生 baseline 要读取的原始记录。design 和 real 负责启动实验，成功后再执行相应的 evaluate。加上 --raw 会逐条核对 SimAI 的 QP 完成日志和输入。已有原始记录时默认先核对哈希，若输入或程序改变则拒绝复用。
 
 ```bash
 python3 -m src.baseline pilots pilot_ark paper
@@ -128,9 +132,10 @@ python3 -m src.evaluate discover refine load shape choices timing fabric scale s
 
 ```bash
 python3 -m src.explorer --tags dev pilot_ark --name development.html
+python3 -m src.explorer --tags primary dev pilot_ark --name explorer.html
 ```
 
-用浏览器打开 reports/development.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。
+用浏览器打开 reports/development.html 或 reports/explorer.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。前者只覆盖开发阶段，后者还包括主实验。
 
 历史归档保留[预实验阶段的选题依据](reports/proposal.pdf)和[对应 Markdown](reports/proposal.md)，用于核对方案形成过程。生成 PDF 使用 Noto Sans CJK SC。字体与授权文件经 SHA-256 校验后留在本地。
 
