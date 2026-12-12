@@ -17,6 +17,7 @@ mode.add_argument('--fair',action='store_true')
 mode.add_argument('--release',action='store_true')
 mode.add_argument('--netkv',action='store_true')
 mode.add_argument('--fanout',action='store_true')
+mode.add_argument('--pair',action='store_true')
 opt=cli.parse_args()
 variant=next((name for name,flag in vars(opt).items() if flag),'observer')
 exe='SimAI'+variant.title()
@@ -36,7 +37,20 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if opt.fanout:
+if opt.pair:
+    replay=(scratch/'replay.h').read_text()
+    hook='    #include "routing.h"'
+    replay=once(replay,hook,hook+'\n'+(root/'src/pair.inc').read_text())
+    replay=once(replay,'init_policy(argc,argv);','''check(argc==8,"barrier flag required");
+        check(std::string(argv[7])=="0" || std::string(argv[7])=="1","invalid barrier");
+        pair_local=std::string(argv[7])=="1";
+        init_policy(7,argv);''')
+    replay=once(replay,'        remaining=flows.size();',
+                '        if(pair_local) init_pairs();\n        remaining=flows.size();')
+    replay=once(replay,'        if(f.job>=0 && --stages',
+                '        if(pair_local) pair_done(f);\n        else if(f.job>=0 && --stages')
+    (dest/'replay.h').write_text(replay)
+elif opt.fanout:
     replay=(scratch/'replay.h').read_text()
     replay=once(replay,'    #include "routing.h"', '    #include "routing.h"\n'+
                 (root/'src/fanout.inc').read_text())
