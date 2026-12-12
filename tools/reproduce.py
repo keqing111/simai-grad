@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from src import evidence,receipts
-from src.design import plan
+from src.design import plan,PROJECT_QUOTA_BYTES
 from src.evaluate import groups
 from src.real import traces
 from src.lab import ROOT,SIMAISRC
@@ -136,7 +136,7 @@ def main():
     base=isolated(a.profile)
     for args in commands:
         used=int(subprocess.check_output(['du','-s','-B1',str(ROOT.parent)]).split()[0])
-        if used>=20_000_000_000:raise ValueError('project quota reached')
+        if used>=PROJECT_QUOTA_BYTES:raise ValueError('project quota reached')
         print('>>',shlex.join(args),flush=True)
         subprocess.run(invocation(args),cwd=base,env=env,check=True)
     count=compare(receipts.PUBLISHED,base/'results/receipts',names)

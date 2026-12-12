@@ -6,6 +6,9 @@ from pathlib import Path
 import subprocess
 from .fabric import Spec, run_suite, ROOT, BIN
 
+# Includes all sibling projects and their logs in the graduation design folder.
+PROJECT_QUOTA_BYTES=40_000_000_000
+
 
 @dataclass(frozen=True)
 class Group:
@@ -106,7 +109,7 @@ releases={
 def check_limits(g,workers,bytes_used):
     # Allow 4 KiB per request + 128 KiB metadata per cell, well above observed traces.
     reserve=sum(4096*s.n+131072 for s in g.specs)*len(g.seeds)*len(g.policies)
-    if reserve+bytes_used>20_000_000_000:
+    if reserve+bytes_used>PROJECT_QUOTA_BYTES:
         raise ValueError('insufficient project quota for this group')
     h=max(x.hosts for x in g.specs)
     if workers<1 or workers>(2 if h>1024 else 7 if h>512 else 14 if h>256 else 16):

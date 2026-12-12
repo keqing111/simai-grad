@@ -31,7 +31,8 @@ def test_large_and_unscaled_scenarios():
 def test_reject_underbudget_and_overparallel_cases():
     from src.design import plan,check_limits
     with pytest.raises(ValueError):check_limits(plan['scale2k'],12,bytes_used=2*10**9)
-    with pytest.raises(ValueError):check_limits(plan['scale'],3,bytes_used=19_999_998_999)
+    check_limits(plan['scale'],3,bytes_used=20_000_000_000)
+    with pytest.raises(ValueError):check_limits(plan['scale'],3,bytes_used=39_999_998_999)
     check_limits(plan['primary'],12,bytes_used=3*10**9)
 
 
