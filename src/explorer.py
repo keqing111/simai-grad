@@ -1,8 +1,8 @@
 """Render an offline, dependency-free explorer from complete, paired result tables."""
 from __future__ import annotations
-import argparse,json
+import argparse,base64,json
 import pandas as pd
-from .evaluate import groups,load,ROOT
+from .evaluate import groups,load,ROOT,resampling
 
 TITLES={
  'primary':'主实验 · 64 端点','unscaled64':'原尺寸 · 64 端点','unscaled16':'原尺寸 · 16 端点',
@@ -10,7 +10,8 @@ TITLES={
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
  'timestamp':'公开轨迹 · 到达形状','mixedcache':'公开轨迹 · 前缀与排队',
- 'neighbors':'补充 · BWR 与确认反馈','pilot_ark':'ARK 缩放预实验','dev':'开发筛选 · 非确认性'
+ 'mixed':'共网 · 训练与 KV 迁移','neighbors':'补充 · BWR 与确认反馈',
+ 'pilot_ark':'ARK 缩放预实验','dev':'开发筛选 · 非确认性'
 }
 SHAPES={'uniform':'均匀','hot':'热点','burst':'同步突发','conversation':'对话',
         'toolagent':'工具调用','synthetic':'合成轨迹'}
@@ -22,6 +23,11 @@ def describe(tag,i,r):
         return f"{int(i)} QPS · {int(r['n']):,} 请求", (
             '8 个预填充端、8 个解码端、4 脊。' +
             ('单一随机种子，只能检查趋势。' if tag=='paper' else '请求率为缩放前的等效率。'))
+    if tag=='mixed':
+        jobs=int(r['jobs'])
+        name='无背景' if not jobs else str(jobs)+' 个作业 · '+('可见' if r['visibility']=='known' else '不可见')
+        return name,('每叶 6 个推理端和 2 个训练端。背景为 8 个参与者的 AllReduce 作业。'
+                     'FCT 和发送量只计 KV 流。训练 JCT 按所有迭代完成计，训练路径固定为 ECMP。')
     shape=SHAPES[r['shape']]
     if r['shape']=='burst':shape+=f" · 每批 {r['burst']} 条"
     if tag=='fabric':
@@ -60,6 +66,8 @@ def panels(tag,frame):
         seeds=sorted(map(int,f.seed.unique()))
         methods={}
         cols=COST if tag=='mixedcache' else COST[:4]
+        if tag=='mixed' and f.iloc[0].jobs:
+            cols=COST[:4]+['train_jct_us','train_max_us']
         for name,t in f.groupby('policy'):
             if sorted(t.seed)!=seeds:raise ValueError('missing trial')
             methods[name]=[[int(v) if k=='bytes' else round(float(v),6) for k,v in zip(cols,row)]
@@ -71,8 +79,21 @@ def panels(tag,frame):
     return panels
 
 
+def draws(counts):
+    """Store the exact paired-bootstrap indices in four bits per draw."""
+    result={}
+    for n in sorted(set(counts)):
+        if not 1<=n<=16:raise ValueError('unsupported seed count')
+        if n==1:continue
+        a=resampling(n).astype('uint8').reshape(-1)
+        result[n]=base64.b64encode((a[::2]<<4)|a[1::2]).decode('ascii')
+    return result
+
+
 def render(data,path):
     template=(ROOT/'tools/explorer.html').read_text()
+    packed=draws([len(p['seeds']) for p in data])
+    template=template.replace('__BOOTSTRAP__',json.dumps(packed,separators=(',',':')))
     serial=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     path.parent.mkdir(exist_ok=True,parents=True)
     path.write_text(template.replace('__PANEL_DATA__',serial.replace('<','\\u003c')))
@@ -83,6 +104,12 @@ def collect(tags):
     for tag in tags:
         if tag=='dev':df=pd.concat([load('discover'),load('refine')])
         elif tag in ('paper','pilot_ark'):df=pd.read_csv(ROOT/'results'/f'{tag}.csv')
+        elif tag=='mixed':
+            from . import mixed
+            from .extras import check_keys
+            df=pd.read_csv(ROOT/'results/mixed.csv')
+            check_keys(df,mixed.items())
+            df=df[df.shift_ns==0]
         else:df=load(tag)
         data.extend(panels(tag,df))
     return data

@@ -69,7 +69,7 @@ tr:last-child td{border-bottom:0}tr.on{background:#e9f7f4}tr.old{background:#edf
 <section class="card"><div class="barhead"><h2 id="barsTitle"></h2><div class="legend"><span>基准</span><span>比较方法</span></div></div>
 <div id="bars"></div><p class="caption">按同一实验条件下的种子均值排序，越短越好。点击任一条形可切换比较方法。</p></section>
 <aside class="card"><div class="barhead"><h2>逐种子相对降幅</h2><div class="legend">左侧较差 · 右侧较好</div></div>
-<div id="pairs"></div><p class="caption" id="pairNote"></p><h3>如何解读这两个方法</h3><div class="panel" id="aboutBase"></div><div class="panel" id="aboutMethod"></div><p id="warning" class="caption"></p></aside>
+<div id="pairs"></div><h3 id="interval"></h3><p class="caption" id="pairNote"></p><h3>如何解读这两个方法</h3><div class="panel" id="aboutBase"></div><div class="panel" id="aboutMethod"></div><p id="warning" class="caption"></p></aside>
 </div>
 <section class="card"><div class="barhead"><h2>方法明细</h2><span class="small">各次实验先算分位数，再跨种子取平均</span></div><div class="matrix"><table><thead id="head"></thead><tbody id="values"></tbody></table></div></section>
 <footer>所有数据来自 SimAI 网络仿真。FCT 只覆盖网络阶段。曲线和表格不能直接解释为真实推理吞吐或首 token 时延。页面可离线打开，无需联网。</footer>
@@ -78,7 +78,27 @@ tr:last-child td{border-bottom:0}tr.on{background:#e9f7f4}tr.old{background:#edf
 <script>
 'use strict';
 const $=id=>document.getElementById(id), all=JSON.parse($('data').textContent);
-const titles=['平均 FCT','P95 FCT','P99 FCT','发送量','含附加代价的均值','含附加代价的 P95'];
+const common=['平均 FCT','P95 FCT','P99 FCT','发送量'];
+let titles=common;
+const packed=__BOOTSTRAP__,samples=new Map();
+function interval(a,b){
+ const n=a.length;
+ if(n<=1)return null;
+ if(!samples.has(n)){
+   const bytes=atob(packed[n]),ids=new Uint8Array(bytes.length*2);
+   for(let j=0;j<bytes.length;j++){const d=bytes.charCodeAt(j);ids[2*j]=d>>4;ids[2*j+1]=d&15}
+   samples.set(n,ids)
+ }
+ const ids=samples.get(n),ratios=new Float64Array(ids.length/n);
+ for(let l=0,j=0;l<ratios.length;l++){
+   let x=0,y=0;
+   for(let k=0;k<n;k++){const z=ids[j++];x+=a[z];y+=b[z]}
+   ratios[l]=100*(1-y/x)
+ }
+ ratios.sort();
+ const quant=p=>{const x=p*(ratios.length-1),j=Math.floor(x);return ratios[j]+(ratios[j+1]-ratios[j])*(x-j)};
+ return [quant(.025),quant(.975)]
+}
 const methods={
 ecmp:'每个队列对随机选择源端口，由交换机哈希转发。',
 ark:'有向叶对分表，预留最小空闲脊。脊全部已预留时随机回退。',
@@ -90,13 +110,15 @@ p2c:'随机抽两条路径，在两者中比较两段链路在途流数。',
 count:'比较两段有向链路的在途流数和速率。联合调度还会计入接收网卡。',
 work:'按尚未完成的整流字节量估计竞争。',cap:'将每条活跃流的登记大小截断到新流大小，估计服务时间。',
 reswork:'用虚拟服务时钟估计剩余字节量，不做大小截断。',
+bwrh:'BWR 式 1。每条在途流按最慢共享链路折算剩余量，只计一次。',
+bwrhf:'BWR 式 3。逐链路累加新流和所有旧流的剩余服务时间。',
 rescap:'按链路估计剩余字节，将每条旧流的贡献截断到新流大小，最小化瓶颈服务时间。',
 social:'同时考虑四段中最慢的服务时间和对每条旧流的额外影响。同一旧流只计一次。',
 socialcap:'考虑对其他流的影响，使用登记长度，省去进度估计。',
 self:'以四段服务时间中的最大值计价，省去对其他流的影响。',
 repeat:'在每段链路累计对其他流的影响，同一旧流可能重复计入。'};
 const stages={joint:'接收端与路径一起选择。',jsq:'取接收网卡在途流最少的候选，再选路。',rack:'先按接收网卡在途流数选择，再按机架在途总数破平，最后选路。',joincap:'按接收网卡截断需求选端后再选路。',netkv:'在同网络层级内，按有效字节、同源在途数与外部代价选择解码端，再选路。'};
-const desc=name=>{let parts=name.split('+');let last=parts.pop();return (stages[parts[0]]||'固定第一候选。')+(methods[last]||last)};
+const desc=name=>{let parts=name.replace(/_ack$/,'').split('+');let last=parts.pop();return (stages[parts[0]]||'固定第一候选。')+(methods[last]||last)+(name.endsWith('_ack')?'可即时读取发送端确认进度。':'')};
 const fmt=(v,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const mean=xs=>xs.reduce((t,x)=>t+x,0)/xs.length;
 const pct=v=>(v>0?'+':'')+fmt(v,1)+'%';
@@ -113,16 +135,21 @@ function config(){
  panel=all[+$('case').value];const a=Object.keys(panel.data),both='joint+social';
  const has=k=>a.includes(k), each=a.map(x=>[x,x]);
  let prev=panel.tag===lastGroup, b=prev?$('base').value:'',m=prev?$('method').value:'';
- if(!has(b)||!has(m)){b=has('rack+social')?'rack+social':has('rack+rescap')?'rack+rescap':has('ecmp')?'ecmp':a[0];
+ if(!has(b)||!has(m)){b=has('rack+social')?'rack+social':has('rack+rescap')?'rack+rescap':has('joint+bwrh')?'joint+bwrh':has('ecmp')?'ecmp':a[0];
  m=has(both)?both:has('ark')?'ark':a[a.length-1]}
  lastGroup=panel.tag;
  set('base',each,b);set('method',each,m);
+ titles=common.concat(panel.tag==='mixed'?['训练平均 JCT','训练最慢作业 JCT']:['含附加代价的均值','含附加代价的 P95']);
  set('metric',titles.slice(0,panel.data[a[0]][0].length).map((t,i)=>[i,t]),$('metric').value||'0');
  $('summary').textContent=panel.note;
- $('paths').disabled=!has('rescap')||!has('ark_rand');$('joint').disabled=!has(both)||!a.some(x=>x.startsWith('rack+'));
+ pathBase=['ark_rand','ark','bwrh','count'].find(has);
+ joinBase=['rack+social','rack+rescap','joint+bwrh'].find(has);
+ $('paths').disabled=!has('rescap')||!pathBase;
+ $('joint').textContent=joinBase==='joint+bwrh'?'联合选择与 BWR':'两阶段与联合调度';
+ $('joint').disabled=!has(both)||!joinBase;
  $('ecmp').disabled=!has('ecmp');draw()
 }
-let lastGroup='';
+let lastGroup='',pathBase,joinBase;
 function compare(b,m){$('base').value=b;$('method').value=m;draw()}
 function draw(){
  const i=+$('metric').value, b=$('base').value,m=$('method').value,obj=panel.data,
@@ -145,7 +172,9 @@ function draw(){
    const el=document.createElement('div');el.className='paired';const width=48*Math.abs(v)/max;
    el.innerHTML='<span>'+panel.seeds[j]+'</span><div class="delta '+(v<0?'negative':'')+'"><i style="left:'+(v<0?50-width:50)+'%;width:'+width+'%"></i></div><b class="'+(v<0?'bad':'good')+'">'+pct(v)+'</b>';
    return el}));
- $('pairNote').textContent=n===1?'只有一次独立试验，无法估计跨种子不确定性。':'顶部先跨种子取均值，再计算相对降幅。图中每行单独计算，负值表示变慢或传输量增加。';
+ const bounds=interval(series(b),series(m));
+ $('interval').textContent=bounds?'95% 配对区间　'+bounds.map(pct).join(' 至 '):'单次测量';
+ $('pairNote').textContent=n===1?'只有一次独立试验，无法估计跨种子不确定性。':'先跨种子取均值，再计算相对降幅。按种子配对重采样 20,000 次。负值表示变慢或传输量增加。'+(n<6?'种子较少，区间只作描述。':'');
  for(let [id,k] of [['aboutBase',b],['aboutMethod',m]]){
   let e=document.createElement('b');e.textContent=k;$(id).replaceChildren(e,document.createTextNode(desc(k)))}
  $('warning').textContent=b===m?'两侧为同一方法。':b.includes('+')!==m.includes('+')?'两侧的接收端选择权限不同。这里包含改变目的端的收益。':panel.tag==='mixedcache'?'有些方法通过选择更高的命中率改变了传输字节，请对照最后一列。':'每个种子下的请求到达与可行候选集合均已配对。';
@@ -157,11 +186,11 @@ function draw(){
 }
 $('group').onchange=group;$('case').onchange=config;
 for(let id of ['base','method','metric'])$(id).onchange=draw;
-$('paths').onclick=()=>compare('ark_rand','rescap');
-$('joint').onclick=()=>compare(panel.data['rack+social']?'rack+social':'rack+rescap','joint+social');
+$('paths').onclick=()=>compare(pathBase,'rescap');
+$('joint').onclick=()=>compare(joinBase,'joint+social');
 $('ecmp').onclick=()=>compare('ecmp',$('method').value);
 $('csv').onclick=()=>{
- const cols=['mean_us','p95_us','p99_us','bytes','mean_total_us','p95_total_us'];
+ const cols=['mean_us','p95_us','p99_us','bytes'].concat(panel.tag==='mixed'?['train_jct_us','train_max_us']:['mean_total_us','p95_total_us']);
  const rows=[['policy','seed',...cols.slice(0,Object.values(panel.data)[0][0].length)]];
  for(let [k,values] of Object.entries(panel.data))values.forEach((a,i)=>rows.push([k,panel.seeds[i],...a]));
  const u=URL.createObjectURL(new Blob([rows.map(a=>a.join(',')).join('\n')+'\n'],{type:'text/csv'}));
