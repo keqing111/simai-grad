@@ -1,0 +1,4 @@
+case,baseline,new,metric,pairs,baseline_value,new_value,gain_pct,wins,ties,ci95_low,ci95_high,ci975_low,ci975_high
+0,ark_literal,ark_live,mean_us,1,682393.2522190001,973846.858275,-42.71050528536935,0,0,nan,nan,nan,nan
+0,ark_literal,ark_live,p95_us,1,2819516.25965,4226524.087649996,-49.902454833676146,0,0,nan,nan,nan,nan
+0,ark_literal,ark_live,p99_us,1,5097181.965269996,10790399.56057,-111.69343441319417,0,0,nan,nan,nan,nan

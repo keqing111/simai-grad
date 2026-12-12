@@ -155,6 +155,8 @@ def release_page(book):
     g=study('release16')
     d=full_decisions(f).set_index('policy',verify_integrity=True)
     owner,raw,active=d.loc['ark'],d.loc['ark_literal'],d.loc['ark_live']
+    from .fidelity import gap
+    matched=gap(f,g[g.seed.isin(f.seed)],('ark','ark_literal'))
     rows=release_lines(f,'原量')+release_lines(g,'1/128')
     a,b=[compare(g,('ark',variant)) for variant in ('ark_literal','ark_live')]
     book.page('复现敏感性　/　预留表释放','若回退流先完成，谁能清空预留',f"""
@@ -174,7 +176,7 @@ def release_page(book):
 
 相对持有者规则，六个缩放种子中字面清除的平均降幅为 {percent(a['gain_pct'])}，95% 区间为 {ci(a)}。按实际占用的对应数字为 {percent(b['gain_pct'])}，区间为 {ci(b)}。
 
-这项测试在第一次复现后设计。不同实现都假设原子状态，结果不能反推出作者源码如何处理并发释放。原来的复现口径保持不变。[伪代码解释与试验](../docs/ark-release.md)
+只比较同一个种子，字面清除相对持有者的平均降幅，原量为 **{percent(matched['full'],2)}**，缩放后为 **{percent(matched['compressed'],2)}**。原量只有一个种子。该事后检验不能反推作者的实现，原复现口径保持不变。[伪代码与对照](../docs/ark-release.md)
 """,'small')
 
 

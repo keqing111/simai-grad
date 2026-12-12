@@ -32,7 +32,8 @@ def gap(full,compressed,pair,metric='mean_us'):
     def effects(v):
         base,new=v[ids].sum(axis=1).T
         return 100.*(1.-new/base)
-    lo,hi=np.quantile(effects(bv)-effects(av),[.025,.975])
+    lo,hi=(np.quantile(effects(bv)-effects(av),[.025,.975])
+           if len(av)>1 else (np.nan,np.nan))
     flips=((av[:,0]-av[:,1])*(bv[:,0]-bv[:,1])<0).sum()
     return dict(metric=metric,baseline=pair[0],new=pair[1],pairs=len(av),
                 full=x,compressed=y,change=y-x,ci95_low=lo,ci95_high=hi,sign_flips=int(flips))

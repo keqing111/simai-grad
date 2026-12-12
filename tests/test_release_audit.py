@@ -73,8 +73,12 @@ def test_release_page_takes_owner_counts_from_original_diagnostics(audit,monkeyp
     from src import findings
     from src.addenda import release_page
     from src.document import Book
-    f=release.load('release16')
+    f=release.load('release16').copy()
+    f['bytes']//=128
+    f['scale']=128
+    f.loc[f.policy=='ark_literal','mean_us']=2.5
     monkeypatch.setattr(findings,'study',lambda tag:pd.concat([f,f.assign(seed=3)]))
     book=Book()
     release_page(book)
     assert '有 1 次获得预留时路径仍有传输，其中 1 次有其他空闲脊可选' in book.pages[0][2]
+    assert '缩放后为 **−25.00%**' in book.pages[0][2]

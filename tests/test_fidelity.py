@@ -28,6 +28,8 @@ def test_matched_difference_of_gains_uses_identical_resamples():
     r=gap(ref,alt,('old','new'))
     assert np.allclose([r[k] for k in ['full','compressed','change','ci95_low','ci95_high']],[30,20,-10,-10,-10])
     assert r['sign_flips']==0
+    one=gap(ref.iloc[:2],alt.iloc[:2],('old','new'))
+    assert one['pairs']==1 and np.isnan(one['ci95_low']) and np.isnan(one['ci95_high'])
     alt.loc[alt.seed==4,'seed']=5
     with pytest.raises(ValueError):gap(ref,alt,('old','new'))
     alt.loc[alt.seed==5,'seed']=4

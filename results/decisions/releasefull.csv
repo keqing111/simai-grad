@@ -1,0 +1,3 @@
+case,seed,policy,n,fallback,busy,assigned_busy,avoidable,unowned_release,all_busy
+0,20261212,ark_literal,1000,264,886,622,118,436,768
+0,20261212,ark_live,1000,844,844,0,0,0,844
