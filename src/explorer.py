@@ -10,7 +10,7 @@ TITLES={
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
  'timestamp':'公开轨迹 · 到达形状','mixedcache':'公开轨迹 · 前缀与排队',
- 'pilot_ark':'ARK 缩放预实验','dev':'开发筛选 · 非确认性'
+ 'neighbors':'补充 · BWR 与确认反馈','pilot_ark':'ARK 缩放预实验','dev':'开发筛选 · 非确认性'
 }
 SHAPES={'uniform':'均匀','hot':'热点','burst':'同步突发','conversation':'对话',
         'toolagent':'工具调用','synthetic':'合成轨迹'}
@@ -42,6 +42,7 @@ def describe(tag,i,r):
           f"每批实验 {int(r['n']):,} 条请求，{int(r['choices'])} 个候选接收端。")
     if tag=='timing':note+='三项时间依次为决策至网卡、完成反馈和单控制器服务时间。'
     if tag=='natural':note+='配对单位为不同时间窗口及端点种子。'
+    if tag=='neighbors':note+='事后对照。后缀 _ack 允许调度器直接读取发送端确认进度。其余算法只用接纳与完成事件。'
     if tag=='timestamp':note+='到达间隔经过统一缩放，目标负载 0.65。'
     if tag=='mixedcache':note+='不同选择的实际传输量可变。额外代价来自假设的排队和首步时间。'
     if r['shape']=='hot':note+='首选接收端有 62.5% 的概率落在前四分之一节点。'

@@ -75,6 +75,12 @@ plan={
                       'ark_rand rescap rack+social joint+social',False),
 }
 
+# Matched follow-up comparisons. Two original methods are repeated to test
+# equivalence of the separate executable. These are not new random samples.
+neighbors=group(plan['primary'].specs,plan['primary'].seeds,
+                'rescap joint+social bwrh bwrhf joint+bwrh joint+bwrhf '
+                'rescap_ack joint+social_ack bwrh_ack bwrhf_ack joint+bwrh_ack joint+bwrhf_ack')
+
 
 def check_limits(g,workers,bytes_used):
     # Allow 4 KiB per request + 128 KiB metadata per cell, well above observed traces.

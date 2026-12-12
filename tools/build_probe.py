@@ -1,7 +1,7 @@
-"""Build a separate ACK observer or mixed-traffic variant with verified SimAI flags.
+"""Build separate diagnostic and paper comparison variants with verified SimAI flags.
 
 This keeps test instrumentation out of the scheduling binary. Build the base
-target with tools/build.sh first. All transformations are under build/observer.
+target with tools/build.sh first. Each variant lives in a separate build subdirectory.
 """
 from pathlib import Path
 import argparse,subprocess,shlex
@@ -9,10 +9,12 @@ import argparse,subprocess,shlex
 root=Path(__file__).resolve().parents[1]
 sim=root/'build/verified/simulation'
 cli=argparse.ArgumentParser()
-cli.add_argument('--mixed',action='store_true')
-mixed=cli.parse_args().mixed
-variant='mixed' if mixed else 'observer'
-exe='SimAIMixed' if mixed else 'SimAIObserver'
+mode=cli.add_mutually_exclusive_group()
+mode.add_argument('--mixed',action='store_true')
+mode.add_argument('--comparison',action='store_true')
+opt=cli.parse_args()
+variant='mixed' if opt.mixed else 'comparison' if opt.comparison else 'observer'
+exe='SimAI'+variant.title()
 dest=root/'build'/variant
 dest.mkdir(parents=True,exist_ok=True)
 build=sim/'cmake-cache'
@@ -29,7 +31,23 @@ def once(s,old,new):
     return s.replace(old,new)
 
 
-if not mixed:
+if opt.comparison:
+    hook='    check(receiver=="first" ||'
+    routing=once(routing,hook,'''    if(policy.size()>4 && policy.substr(policy.size()-4)=="_ack") {
+        explicit_ack=true;
+        policy.resize(policy.size()-4);
+        check(!service && !lag && !latency,"ACK baseline needs ideal timing");
+    }
+'''+hook)
+    routing=once(routing,'return policy=="count" ||','return policy=="bwrh" || policy=="bwrhf" || policy=="count" ||')
+    routing=once(routing,'double remaining_work(int i) {',
+                 (root/'src/bwr.inc').read_text()+'''
+double remaining_work(int i) {
+    if(explicit_ack) return ack_left(i);''')
+    hook='            if(detailed) cost=social_cost(f.src,d,k);'
+    routing=once(routing,hook,'''            if(policy=="bwrh" || policy=="bwrhf") cost.finish=bwr_value(f.src,d,k);
+            else if(detailed) cost=social_cost(f.src,d,k);''')
+elif not opt.mixed:
     instrument=(root/'src/observe.inc').read_text()
     hook='    if(latency) Simulator::Schedule('
     routing=instrument+'\n'+once(routing,hook,'    observe(f);\n'+hook)
