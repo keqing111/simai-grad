@@ -1,0 +1,80 @@
+"""Evidence from public request arrivals, including prefix reuse sensitivity."""
+from .review import percent,grid
+from .findings import study,gain,A,B,CA
+from .regimes import cases
+
+LABELS={'conversation':'对话','toolagent':'工具','synthetic':'合成'}
+
+
+def trace_line(d):
+    x=d.iloc[0]
+    label=LABELS[x['shape']]+('·打散' if x.jitter else '·原序')
+    return [label,f"{d.link_load.mean():.3f}",*[percent(gain(d,p)) for p in (A,CA,B)],
+            percent(gain(d,B,'p95_us'))]
+
+
+def cache_effect(d):
+    pair=('netkv+social','joint+social')
+    data={key:gain(d,pair,metric,True) for key,metric in
+          [('network','mean_us'),('proxy','mean_total_us'),('bytes','bytes')]}
+    data['different']=100*d.differing.sum()/d.n.sum()
+    return data
+
+
+def trace_page(book):
+    natural,stamp=study('natural'),study('timestamp')
+    header=['来源','负载','A 对预留','A 对计数','B 对两阶段','B 的 P95 降幅']
+    raw=grid(header,[trace_line(d) for d in cases(natural)])
+    normalized=grid(header,[trace_line(d) for d in cases(stamp)])
+    book.page('公开轨迹　/　到达时间','请求时间戳的粒度会改变判断吗',f"""
+[Mooncake 公开序列](https://github.com/kvcache-ai/Mooncake/tree/e6b51fa73d506b91af3c5ee1973975d238deb0b1/FAST25-release)提供输入长度和请求到达时刻。两条线上序列各有 1,180 个不同时间戳，常隔约 3 秒，同一时刻有多条记录。把同桶请求同时注入会放大突发。为此增加了“打散”对照，按原顺序在桶内均匀分布，最长 3 秒。
+
+### 保留字节量和原始时间尺度
+
+两条线上序列各取 5 个互不重叠的 384 请求窗口，每个窗口配一个端点种子。每 token 128 KiB。表内负载用输入字节、首尾时间差和全部源叶上联容量计算。前三个效果列是平均 FCT 降幅，末列是联合选择相对两阶段的 P95 降幅。
+
+{raw}
+
+### 在相同负载下比较到达形态
+
+完整对话 12,031 条，工具调用 23,608 条，另有合成 3,993 条。字节同除 128，等比例调整各序列的时间间隔，使负载均为 0.65。四个端点种子共享请求记录，不能当成四批独立的生产流量。
+
+{normalized}
+
+### 能从这些记录推断什么
+
+预填充结束时刻不可见，这里用请求到达时刻代替可发送时刻。端点分配、四个候选和 64 端点的网络均由仿真指定。打散是一种敏感性分析，不能据此恢复真实微突发或推断线上用户时延。见[抽样协议](../docs/traces.md)、[原字节窗口](../results/natural.csv)和[全序列回放](../results/timestamp.csv)。
+""",'dense')
+
+
+def cache_page(book):
+    d=study('mixedcache')
+    r1,r2=[],[]
+    for group in cases(d):
+        x=group.iloc[0]
+        fields=cache_effect(group)
+        label=LABELS[x['shape']]+f" · {int(x.cache_blocks)} 块"+(' + 排队' if x.penalty else '')
+        r1.append([label,*[percent(fields[k]) for k in ('different','network','proxy','bytes')]])
+        r2.append([label,*[percent(gain(group,(p,B[1]),'mean_total_us',True)) for p in
+                          ('netkv+ark','netkv+rescap','rack+social','joint+rescap')]])
+    book.page('公开轨迹　/　非等价接收端','前缀复用会使接收端和字节量一起改变',f"""
+取两条线上记录的前 1,500 个请求预热。按 512 token 一块，向随机接收端加入完整块，每端按 LRU 保留 32 或 128 块。随后冻结占用，取 2,048 个请求，根据最长连续命中前缀扣减每个候选的载荷，保留末块。每条请求有四个可选接收端，假设均有足够显存。
+
+### 与单层 NetKV 接收端选择比较
+
+两种方法选路都使用 social。下表“差异请求”指候选传输字节数不全相同的请求占比，其余列是 joint+social 相对 netkv+social 的降幅。负的字节降幅表示多传了数据。网络时间使用真实包级仿真记录，代理总时间另加外生接收端代价。
+
+{grid(['来源与配置','差异请求','平均 FCT','代理总时间','总字节'],r1)}
+
+### 更换路径策略或去掉旧流代价
+
+各列均为 joint+social 相对表头对照的平均代理总时间降幅。前两列改变 NetKV 后接的选路方法，后两列分别隔离联合选择与计入既有流代价的作用。
+
+{grid(['来源与配置','NetKV + ARK','NetKV + rescap','两阶段','joint+rescap'],r2)}
+
+### 代理代价的含义
+
+加入排队时，外生批量均匀取 1 至 16，队长为均值 4 的泊松变量，迭代耗时按 65 + 10 × 批量 μs 假设。其余组的代理总时间等于网络时间。每组 6 个种子，字节同除 128，未命中时负载 0.65。逐次用 Python 核对单层 NetKV 接收端。
+
+这些结果检验静态候选差异。没有建模动态缓存替换、跨请求反馈、GPU 实测计算和真实首 token 时延。[条件说明](../docs/traces.md)与[配对结果](../results/effects/mixedcache.csv)。
+""",'dense')

@@ -1,0 +1,46 @@
+import pandas as pd
+import pytest
+
+
+def data():
+    return pd.DataFrame([dict(case=i,seed=s,policy=policy,input_sha=f's{i}-{s}',n=512,
+                 bytes=1048576,mean_us=m,p95_us=m*2,p99_us=m*3,load=load,
+                 schedule_mean_ns=1000,schedule_p50_ns=500,schedule_p95_ns=1000,
+                 hosts=16*2**i,active_sources=8,active_decoders=8)
+           for i,load in enumerate([.1,.4,.8]) for s in [4,5,6]
+           for policy,m in [('ark_rand',200.),('count',180.),('rescap',150.+i*20.),
+                            ('rack+social',100.),('joint+social',90.),('joint+count',110.)]])
+
+
+def test_series_preserves_nonmonotone_cases_and_signs():
+    from src.regimes import series,summary
+    from src.findings import CA,B
+    s=series(data(),CA)
+    assert len(s)==3 and s[0]==pytest.approx(100/6)
+    assert s[2]<0
+    assert series(data(),B,'p95_us')==pytest.approx([10]*3)
+    row=summary(data().query('case==1'),B)
+    assert '10.0%' in row and '3/3' in row
+    with pytest.raises(ValueError):series(data().drop(index=1),CA)
+
+
+def test_scale_separates_changed_fanout_and_counts_observed_hosts(tmp_path):
+    from src.regimes import size_page
+    from src.document import Book
+    b=Book(tmp_path)
+    wide=data().query('case==0').assign(hosts=2048,n=16384)
+    size_page(b,data(),wide)
+    md=b.compose()[0]
+    assert '2,048' in md and '16,384' in md and '拓扑' in md
+    assert '8.0' in md
+    assert (tmp_path/'figures/scale.svg').is_file()
+
+
+def test_load_plot_and_strong_competitor_are_mandatory(tmp_path):
+    from src.regimes import load_page
+    from src.document import Book
+    b=Book(tmp_path)
+    load_page(b,data())
+    md=b.compose()[0]
+    assert '−5.6%' in md and 'count' in md and '0.80' in md
+    assert (tmp_path/'figures/offered.svg').is_file()

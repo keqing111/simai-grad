@@ -1,0 +1,196 @@
+"""Scale, payload fidelity, stress tests, and a controller-cost sensitivity analysis."""
+from __future__ import annotations
+import pandas as pd
+from .review import table,percent,grid,improvement
+from .findings import study,gain,compare,ci,A,B,CA,CB
+from .graphics import curves
+from .fabric import MEAN_BYTES
+
+
+def cases(df):
+    return [x for i,x in df.groupby('case')]
+
+
+def series(df,pair,metric='mean_us'):
+    return [gain(x,pair,metric) for x in cases(df)]
+
+
+def summary(d,pair):
+    r=compare(d,pair)
+    return [percent(r['gain_pct']),ci(r),percent(gain(d,pair,'p95_us')),f"{r['wins']}/{r['pairs']}"]
+
+
+def size_page(book,scale=None,wide=None):
+    if scale is None:scale=study('scale')
+    if wide is None:wide=study('scale2k')
+    xs=[int(d.iloc[0].hosts) for d in cases(scale)]
+    lines=[('A 对预留',series(scale,A)),('A 对计数',series(scale,CA)),('B 对两阶段',series(scale,B))]
+    graph=book.figure('scale',curves(xs,lines,'端点数（按规模等距排列）','平均 FCT 降幅',
+                       pct=True,categorical=True,height=355),
+                     '每叶 8 个端点、4 脊。负载目标 0.65。按请求数增加样本，保持字节和到达间隔同除 256。')
+    rows=[]
+    for d in [*cases(scale),wide]:
+        v=d.iloc[0]
+        adopted=d[d.policy==B[1]]
+        rows.append([f"{int(v.hosts):,}",f"{int(v.n):,}",f"{adopted.active_sources.mean():.1f}",
+                     f"{adopted.active_decoders.mean():.1f}",*[percent(gain(d,x)) for x in [A,CA,B]]])
+    book.page('规模扩展　/　包级模拟','扩大拓扑后，机会和约束同时变化',f"""
+{graph}
+
+{grid(['端点','请求/次','实际源','实际目的','A 对预留','A 对计数','B 对两阶段'],rows)}
+
+上表后三列为平均 FCT 降幅。实际源与目的为联合方案每次触达的不同主机数量，再对种子求平均。配置的端点总数包括预填充和解码两侧。每条传输只走一个脊。
+
+### 单列 2,048 端点的拓扑变化
+
+最大组使用 128 个叶、每叶 16 个端点和 8 个脊，保持 2 比 1 超额订阅。每次 16,384 条请求，共 5 个种子。A 对随机空闲预留的 P95 降幅是 {percent(gain(wide,A,'p95_us'))}，B 对两阶段的 P95 降幅是 {percent(gain(wide,B,'p95_us'))}。拓扑度数发生变化，故单列在表末，不接到上面的曲线上。
+
+各规模都从空网络开始，样本长度、并发程度与叶间组合空间会一起变化。仿真器能配置这些主机，不能据此声称有相同规模的真实加速卡。见[规模表](../results/scale.csv)与[扩展拓扑](../results/scale2k.csv)。
+""",'dense')
+
+
+def full_page(book):
+    a,d,c=[study(k) for k in ('unscaled16','unscaled64','largefull')]
+    pairs=[('16','A 对 ARK',a,('ark','rescap')),('16','A 对计数',a,CA),
+           ('16','B 对两阶段',a,B),('64','A 对预留',d,A),('64','A 对计数',d,CA),
+           ('64','B 对两阶段',d,B),('64','B 对联合计数',d,CB),
+           ('1,024','A 对预留',c,A),('1,024','B 对两阶段',c,B)]
+    rows=[[n,label,*summary(df,p)] for n,label,df,p in pairs]
+    m=c[c.policy==B[1]]
+    values=[]
+    for group in [a,d,c]:
+        r=group.groupby('policy').mean_us.mean()/1000
+        values.append([f"{int(group.iloc[0].hosts):,}",*[f'{r[k]:.1f}' for k in (
+            'ark' if group is a else 'ark_rand','rescap','rack+social','joint+social')]])
+    book.page('原始载荷　/　不缩放字节或间隔','保留每 token 128 KiB 后的结果',f"""
+每次注入 1,000 条请求。16 端点直接采用 ARK 的双叶条件与 25 QPS，基准用原始最小编号。其他两组目标负载 0.65，按叶对随机预留。下表给出平均降幅及其配对区间，另列 P95 和种子胜出数。
+
+{grid(['端点','对照','平均降幅','95% 区间','P95 降幅','胜出'],rows)}
+
+### 平均 FCT 的实际量级，单位 ms
+
+{grid(['端点','路径预留','rescap','两阶段','联合选择'],values)}
+
+16 端点首个种子与论文复现的 25 QPS 重复。不同入口的 ECMP 和 ARK 结果对齐只用于一致性检查。64 端点使用 6 个独立种子。与缩放组相比还改变了请求数和随机序列，这里检验结果方向，不把组间差异全归于缩放。
+
+### 1,024 端点的短窗口
+
+在这个补充压力组，联合方法每次平均触达 {m.active_sources.mean():.1f} 个源端和 {m.active_decoders.mean():.1f} 个目的端。单次实际传输 {m.bytes.min()/1e12:.2f} 至 {m.bytes.max()/1e12:.2f} TB。只使用 3 个配对种子，区间离散且启动排空效应明显。它不能替代长时稳态结论。[16 端点](../results/unscaled16.csv)、[64 端点](../results/unscaled64.csv)、[1,024 端点](../results/largefull.csv)
+""",'small')
+
+
+def load_page(book,d=None):
+    if d is None:d=study('load')
+    x=[f'{g.iloc[0].load:.2f}' for g in cases(d)]
+    lines=[('A 对预留',series(d,A)),('A 对计数',series(d,CA)),('B 对两阶段',series(d,B)),
+           ('B 对联合计数',series(d,CB))]
+    plot=book.figure('offered',curves(x,lines,'相对于源侧上联总容量的名义负载','平均 FCT 降幅',
+                          pct=True,height=363),
+                      '每行使用同样的 8 个种子。改变到达率，保留输入长度分布和拓扑。超过 1 时只比较有限窗口。')
+    rows=[]
+    for name,block in zip(x,cases(d)):
+        rows.append([name,*[percent(gain(block,p))for p in [A,CA,B,CB]],percent(gain(block,B,'p95_us'))])
+    def regression(pair):
+        names=[k for k,y in zip(x,series(d,pair)) if y<0]
+        return '、'.join(names) if names else '本组未观察到'
+    book.page('负载边界　/　均匀到达','从轻载到超载，比较基线会改变判断',f"""
+{plot}
+
+{grid(['负载','A 对预留','A 对计数','B 对两阶段','B 对联合计数','B 对两阶段 P95'],rows)}
+
+### 强基线可以在哪些条件下反超
+
+相对逐链路 count，固定目的方案出现负平均降幅的名义负载为 **{regression(CA)}**。相对 joint+count，联合方案出现负平均降幅的名义负载为 **{regression(CB)}**。这里只列离散采样的符号变化，不把相邻两点当作严格的切换阈值。
+
+轻载时并发机会有限。高负载时预测进展会受到瓶颈切换、后续到达、动态拥塞反馈和端点共享影响。估计项更复杂，未必在所有负载上优于流数。
+
+每个单元 1,024 个请求。1.10 的名义输入速率大于上联合计容量，排空前的积压会受窗口长度影响。对长期超载应联用准入或限流。详见[负载扫描](../results/load.csv)。
+""",'small')
+
+
+def shape_page(book):
+    d=study('shape')
+    c=study('choices')
+    rows=[]
+    for x in cases(d):
+        r=x.iloc[0]
+        label=f'热点 {r.load:.2f}' if r['shape']=='hot' else f'每批 {r.burst}'
+        rows.append([label,*[percent(gain(x,p)) for p in [A,CA,B,CB,('joint+rescap',B[1])]]])
+    choices=[]
+    for y in cases(c):
+        v=y.groupby('policy').mean(numeric_only=True)
+        choices.append([str(y.iloc[0].choices),f'{v.loc[B[0],"mean_us"]/1e3:.3f}',
+                        f'{v.loc[B[1],"mean_us"]/1e3:.3f}',percent(gain(y,B)),
+                        percent(gain(y,CB)),percent(100*v.loc[B[1],'moved']/y.iloc[0].n)])
+    book.page('负载边界　/　热点与候选数量','当解码端集中，选四个候选意味着什么',f"""
+热点场景中，首个候选有 62.5% 概率落到前四分之一的解码端，后续候选按相同规则去重抽样。突发场景把一批相邻请求的到达时刻合并到第一条，保持请求次序。表内为平均 FCT 降幅，最后一列对照是 joint+rescap。
+
+{grid(['条件','A 对预留','A 对计数','B 对两阶段','B 对联合计数','B 对联合余量'],rows)}
+
+热点子集的名义负载是全局的 2.5 倍。固定接收端且全局负载高于 0.40 时，热点子集可能长期超载。此时改路不改变目的机架总接收需求。若允许换端，收益还取决于候选中是否真的有可用的其他目的机架。
+
+### 限制候选数量
+
+{grid(['候选数','两阶段 ms','联合 ms','B 对两阶段','B 对联合计数','换端比例'],choices)}
+
+同一随机种子下候选集逐步扩展，第一候选、源端、到达和字节量都固定。一个候选时 rack+social 与 joint+social 应退化为相同选择。换端比例按实际目的端与首选不同的请求计算。
+
+候选来自可行集合。生产系统还需要检查显存、模型版本、批量容量和服务队列。本组未模拟候选发现与计算开销。参见[热点和突发](../results/shape.csv)与[候选数量](../results/choices.csv)。
+""",'small')
+
+
+def fabric_page(book):
+    d=study('fabric')
+    names=['各叶一条上联减半','每叶 16 端点、8 脊','每叶 8 端点、8 脊','每叶 8 端点、2 脊',
+           '每跳 2 μs','400 Gbit/s','净荷 4,096 B','HPCC','DCTCP']
+    blocks=cases(d)
+    if len(blocks)!=len(names):raise ValueError('fabric cases')
+    rows=[]
+    for name,x in zip(names,blocks):
+        rows.append([name,percent(gain(x,A)),percent(gain(x,CA)),percent(gain(x,B)),
+                     percent(gain(x,B,'p95_us')),f"{int(x.pfc_pause.sum()):,}"])
+    book.page('网络条件　/　拓扑与反馈机制','换速率、包长或拥塞控制后再测一次',f"""
+默认设置为 64 个端点，每叶 8 端点、4 个脊，链路 100 Gbit/s，每跳 500 ns，净荷 9,000 B，DCQCN。各行相对默认配置修改一类参数。每行 6 个策略、5 个种子，使用相同的需求列表逐个比较。
+
+{grid(['网络条件','A 对预留','A 对计数','B 对两阶段','B 的 P95','暂停记录'],rows)}
+
+前三个百分数均为平均 FCT 降幅，第四个为 B 对两阶段的 P95 降幅。最后一列为该行所有运行的 PFC 暂停事件计数之和，不能按该列直接解释两种方法的差异。仅靠没有记录到暂停也无法断言没有排队。
+
+### 拓扑变化还改变了什么
+
+速率或上联数改变时，名义到达率按源侧上联标称容量等比例调整。每叶 8 端点和 8 个脊时接入与上联同速，2 个脊时超额订阅升至 4 比 1。降速组把各叶指定上联调至 50 Gbit/s，调度器事先知道降速位置，而名义到达率没有随之降低。没有模拟故障发现与收敛。
+
+### 拥塞控制的解释范围
+
+每种模式只考察同一配置内的选路与端点决策。没有为不同控制算法逐项调参，HPCC 使用修正后的 INT 解析，因而不作拥塞控制协议优劣排名。[网络敏感性原表](../results/fabric.csv)
+""",'small')
+
+
+def timing_page(book):
+    d=study('timing')
+    chunks=cases(d)
+    ideal=chunks[0]
+    rows=[]
+    for x in chunks:
+        v=x.iloc[0]
+        costs='/'.join(f'{v[k]/1000:g}' for k in ['control_ns','lag_ns','service_ns'])
+        wait=x[x.policy==B[1]].mean_control_ns.mean()/1e3
+        vs0=lambda p:gain(pd.concat([ideal[ideal.policy==p[0]],x[x.policy==p[1]]]).assign(case=0),p)
+        rows.append([costs,f'{wait:,.1f}',percent(gain(x,CA)),percent(vs0(CA)),percent(gain(x,B)),percent(vs0(B))])
+    z=study('primary').groupby('policy').mean(numeric_only=True)
+    qps=.65*1600e9/8/MEAN_BYTES*128
+    book.page('部署边界　/　控制器开销','把控制等待计入 FCT 后还有多少收益',f"""
+理想组的计算测时不影响网络事件。此处显式设置单控制器串行处理时间、决策完成到网卡发放的等待、以及完成通知回到控制器的延迟。控制器从接纳时就登记新流。下表的设置依次为 **发放 / 反馈 / 串行处理**，单位 μs。
+
+{grid(['三项设置','联合等待 μs','A 同成本','A 对零成本','B 同成本','B 对零成本'],rows)}
+
+A 与链路计数比，B 与两阶段比。“同成本”对两种方法施加相同控制条件。“对零成本”只给新方案加入成本，对照沿用第一行。每一列都比较相同输入的平均 FCT。等待列含串行排队和发放，反馈只影响后续选择。
+
+### 实现成本与可用预算
+
+主组中，单次接纳在本机的 P50 与 P95 分别为以下数值。每次运行先计算分位数，再跨种子平均。
+
+{grid(['策略','P50 μs','P95 μs'],[[k,f"{z.loc[k,'schedule_p50_ns']/1000:.2f}",f"{z.loc[k,'schedule_p95_ns']/1000:.2f}"] for k in (CA[0],A[1],B[0],B[1])])}
+
+缩放后的名义速率约为每秒 {qps:,.0f} 次，若每次服务 100 μs，单服务台名义利用率约 {percent(qps*100/1e4)}。本机测时含端口查找、登记与系统抢占，不含跨主机同步、释放和故障处理。原字节量组的到达率更低，不能直接套用这一预算。[控制压力数据](../results/timing.csv)
+""",'dense')

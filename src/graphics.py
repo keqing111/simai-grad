@@ -121,7 +121,7 @@ def intervals(rows):
         g.line(x(lo),y,x(hi),y,c,5)
         for a in (lo,hi):g.line(x(a),y-7,x(a),y+7,c,3)
         g.dot(x(p),y,c,8.5)
-        g.label(985,y+7,f'{p:+.1f}%',c,22,'end',True)
+        g.label(985,y+7,f'{p:+.1f}%'.replace('-','−'),c,22,'end',True)
     return g.end()
 
 
