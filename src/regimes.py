@@ -226,8 +226,10 @@ def fabric_page(book):
     for name,x in zip(names,blocks):
         rows.append([name,percent(gain(x,A)),percent(gain(x,CA)),percent(gain(x,B)),
                      percent(gain(x,B,'p95_us')),f"{int(x.pfc_pause.sum()):,}"])
+    hp=compare(blocks[7],CA)
+    joint=[compare(d,B) for d in blocks]
     book.page('网络条件　/　拓扑与反馈机制','换速率、包长或拥塞控制后再测一次',f"""
-默认设置为 64 个端点，每叶 8 端点、4 个脊，链路 100 Gbit/s，每跳 500 ns，净荷 9,000 B，DCQCN。各行相对默认配置修改一类参数。每行 6 个策略、5 个种子，使用相同的需求列表逐个比较。
+默认 64 端点，每叶 8 端点、4 个脊，链路 100 Gbit/s，每跳 500 ns，净荷 9,000 B，DCQCN。每行 6 个策略、同样的 5 个种子，行内逐请求配对。每次 1,024 条请求，字节和到达间隔同除 128，名义负载 0.65。
 
 {grid(['网络条件','A 对预留','A 对计数','B 对两阶段','B 的 P95','暂停记录'],rows)}
 
@@ -239,7 +241,7 @@ def fabric_page(book):
 
 ### 拥塞控制的解释范围
 
-每种模式只考察同一配置内的选路与端点决策。没有为不同控制算法逐项调参，HPCC 使用修正后的 INT 解析，因而不作拥塞控制协议优劣排名。[网络敏感性原表](../results/fabric.csv)
+九档中，联合选择对两阶段的平均降幅介于 {percent(min(r['gain_pct'] for r in joint),2)} 和 {percent(max(r['gain_pct'] for r in joint),2)}。HPCC 组固定端对计数的平均降幅为 {percent(hp['gain_pct'],2)}，95% 区间为 {ci(hp)}，仅 {hp['wins']} 个种子胜出。HPCC 使用[修正后的 INT 解析](../docs/native-smoke.md)，各协议没有分别调参。只比较同一配置内的调度方法。[原表](../results/fabric.csv)与[区间](../results/effects/fabric.csv)
 """,'small')
 
 
