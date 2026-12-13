@@ -72,11 +72,11 @@ def cache_page(book):
         x=group.iloc[0]
         fields=cache_effect(group)
         label=LABELS[x['shape']]+f" · {int(x.cache_blocks)} 块"+(' + 排队' if x.penalty else '')
-        r1.append([label,*[percent(fields[k]) for k in ('different','network','proxy','bytes')]])
+        r1.append([label,*[percent(fields[k],2) for k in ('different','network','proxy','bytes')]])
         r2.append([label,*[percent(gain(group,(p,B[1]),'mean_total_us',True)) for p in
                           ('netkv+ark','netkv+rescap','rack+social','joint+rescap')]])
     book.page('公开轨迹　/　非等价接收端','前缀复用会使接收端和字节量一起改变',f"""
-取两条线上记录的前 1,500 个请求预热。按 512 token 一块，向随机接收端加入完整块，每端按 LRU 保留 32 或 128 块。随后冻结占用，取 2,048 个请求，根据最长连续命中前缀扣减每个候选的载荷，保留末块。每条请求有四个可选接收端，假设均有足够显存。
+按文件顺序取前 1,500 条预热，每个随机接收端按 LRU 留下 32 或 128 个完整的 512 token 块。两份记录的边界均切开了同一时间桶，假设预热已完成。冻结前缀集合后取 2,048 条请求，各有四个显存足够的候选。扣减连续命中前缀，保留末块。
 
 ### 与单层 NetKV 接收端选择比较
 
@@ -92,7 +92,50 @@ def cache_page(book):
 
 ### 代理代价的含义
 
-加入排队时，批量均匀取 1 至 16，队长为均值 4 的泊松变量，假设迭代耗时为 65 + 10 × 批量 μs。每组 6 个种子，未命中时负载 0.65。字节除以 128，外生代价未缩放，其相对权重无法直接外推。其余组代理时间等于网络时间。逐请求核对 NetKV 选端。
+排队组为每个请求的每个候选独立抽取批量（均匀 1 至 16）和队长（泊松均值 4），迭代耗时假设为 65 + 10 × 批量 μs。各策略复用样本，队列不共享。每组 6 个种子，未命中时负载 0.65。字节除以 128，外生代价未缩放。其余组代理时间等于网络时间。
 
 按 [NetKV 第五节](https://arxiv.org/pdf/2606.03910#page=5)，同源计数最多按 16 条计。{net.n.sum():,} 次选端中，{net.cap_hits.sum():,} 次超过上限，{net.cap_changes.sum():,} 次与当时不封顶的选择不同。没有建模动态缓存反馈或真实首 token 时延。见[条件说明](../docs/traces.md)与[配对结果](../results/effects/mixedcache.csv)。
+""",'dense')
+
+
+def tie_page(book):
+    from .cache_ties import effects,CASES,FIRST,TIED,FREE
+    from .review import table
+    sample=table('cache_ties')
+    results=effects().set_index(['case','baseline','new','metric'],verify_integrity=True)
+    first,second,shares=[],[],[]
+    for i in CASES:
+        d=sample[sample['case']==i]
+        label=LABELS[d.iloc[0]['shape']]+f" · {int(d.cache_blocks.iloc[0])} 块"
+        fixed=results.loc[(i,FIRST,TIED,'mean_us')]
+        extra=results.loc[(i,TIED,FREE,'mean_us')]
+        shares.append(100*(fixed.baseline_value-fixed.new_value)/(fixed.baseline_value-extra.new_value))
+        first.append([label,percent(100*d.min_tied.sum()/d.n.sum(),2),f'{int(d.moved.sum()):,}',
+                      f'{fixed.baseline_value:,.2f}',f'{fixed.new_value:,.2f}',percent(fixed.gain_pct,2)])
+        second.append([label,f'{extra.new_value:,.2f}',percent(extra.gain_pct,2),
+                       f"{extra.ci95_low:.2f} 至 {extra.ci95_high:.2f}".replace('-','−'),
+                       percent(results.loc[(i,TIED,FREE,'p95_us'),'gain_pct'],2),
+                       percent(-results.loc[(i,TIED,FREE,'bytes'),'gain_pct'],2)])
+    book.page('补充对照　/　等长前缀','只在最省流量的接收端之间选，能快多少',f"""
+上页不含排队代价的四组中，单层 NetKV 给候选字节数乘以相同的正数，按输入顺序取最小值。即使四个候选不全相同，最少字节也常有并列。观察到这种情况后，另跑了 24 次包级仿真。
+
+### 第一步，保持每条请求的传输量不变
+
+保留全部并列最小的候选及其原顺序，再用 social 同时选端和路径。原对照先取排在最前的最小者，再用 social 选路。每行六个种子，合计 12,288 条请求。并列率以全部请求为分母，换端数按同一请求的两种选择统计。时间为平均 FCT，单位 μs。
+
+{grid(['配置','并列率','换端数','按顺序','看网络','降幅'],first)}
+
+### 第二步，允许联合策略多传数据
+
+恢复全部四个候选，保留相同的联合评分。下表相对上表“看网络”一列计算耗时降幅，负值为变慢。末列为总字节的**增幅**。区间为按端点种子配对的平均降幅 95% 区间，单位为百分比。
+
+{grid(['配置','全部候选 μs','降幅','区间','P95 降幅','字节增幅'],second)}
+
+### 哪一步节省了更多时间
+
+将第一步减少的微秒数除以两步合计减少的微秒数，四行依次为 **{'、'.join(percent(s,2) for s in shares)}**。从按顺序选端开始，大部分收益在保持最少字节时就能得到。工具组 128 块时，第二步的平均降幅区间跨零，P95 反而变慢。
+
+每行复用相同的预热、请求时刻、候选和端点种子。限制候选后，各流的目的地和后续拥塞仍会相互影响。对照解释整段窗口的策略差异，不能把两步降幅相加。仅覆盖这两个冻结前缀窗口，未涵盖 NetKV 的多层网络或外生排队项。
+
+[额外 24 次记录](../results/cache_ties.csv) · [候选筛选和逐流复核](../src/cache_ties.py) · [原始比较](../results/mixedcache.csv)
 """,'dense')

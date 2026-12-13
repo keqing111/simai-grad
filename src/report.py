@@ -32,6 +32,7 @@ def render():
     addenda.fidelity_page(report)
     tracebook.trace_page(report)
     tracebook.cache_page(report)
+    tracebook.tie_page(report)
     supplement.coexistence(report)
     regimes.extra_time_page(report)
     regimes.timing_page(report)

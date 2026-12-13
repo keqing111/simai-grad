@@ -81,6 +81,9 @@ def check(raw=False):
     n=sum(receipts.verify(t,raw=raw) for t in evidence.expected())
     evidence.duplicate_comparison(raw=raw)
     evidence.statistics(raw=raw)
+    from .cache_ties import CELLS,effects
+    extra=effects(raw=raw)
+    print('Additional minimum-byte controls',len(CELLS),'contrasts',len(extra))
     if raw:
         from .evaluate import groups,audit_group
         from .extras import verify_probe

@@ -97,6 +97,45 @@ def check_decisions(path,row,flows,first_choices):
             raise ValueError(f'inconsistent {key} for {path}')
 
 
+def check_cache_sources(flows):
+    """Reconstruct the source counters from QP completion times under immediate feedback."""
+    previous=-1
+    pending={}
+    for f in flows:
+        t=f['ready_ns']
+        if t<previous or f['launch_ns']!=t:
+            raise ValueError('expected ordered cache requests with immediate launch')
+        previous=t
+        # Admissions are scheduled before completion events at the same timestamp.
+        ends=pending.setdefault(f['src'],[])
+        ends[:]=[end for end in ends if end>=t]
+        if len(ends)!=f['tx_n']:
+            raise ValueError('incorrect source count in cache window')
+        ends.append(f['finish_ns'])
+
+
+def check_netkv(row,flows,traffic):
+    """Integer score in units of bit/s times time for a single equal-speed tier."""
+    peak=exceeded=changed=0
+    if row['policy'].startswith('netkv+'):
+        for f,line in zip(flows,traffic,strict=True):
+            raw=list(map(int,line.split()[8:]))
+            opts=list(zip(raw[::3],raw[1::3],raw[2::3],strict=True))
+            if len(opts)!=row['choices']:
+                raise ValueError('wrong NetKV candidates')
+            active=f['tx_n']
+            def select(n):
+                return min(opts,key=lambda a:8*a[1]*(1+n)+row['edge']*a[2])[0]
+            if f['dst']!=select(min(active,16)):
+                raise ValueError('incorrect NetKV destination')
+            peak=max(peak,active)
+            exceeded+=int(active>16)
+            changed+=int(active>16 and select(active)!=f['dst'])
+    for name,actual in [('netkv_active_max',peak),('cap_hits',exceeded),('cap_changes',changed)]:
+        if row[name]!=actual:
+            raise ValueError('inconsistent NetKV '+name)
+
+
 def check_run(path,row,paths=False):
     p=Path(path)
     obj=json.loads((p/'manifest.json').read_text())
@@ -140,6 +179,11 @@ def check_run(path,row,paths=False):
             raise ValueError(f'inconsistent network settings for {p}')
         check_launches(rows,row['control_ns'],row['service_ns'])
         check_decisions(p,row,rows,choices)
+        if 'cache_blocks' in row:
+            if row['lag_ns']!=0:
+                raise ValueError('cache checks require immediate feedback')
+            check_cache_sources(rows)
+            check_netkv(row,rows,traffic)
     m=metrics(rows)
     with (p/'pfc.txt').open() as f:m['pfc_pause']=sum(int(s.split()[-1])==1 for s in f)
     for k,v in m.items():

@@ -55,6 +55,8 @@ def stages(profile,workers):
         else:cmd=['src.release','--tag',tag]
         yield ['-m',*cmd,*args]
         yield ['-m','src.evaluate',tag,'--raw']
+    yield ['-m','src.trace_audit']
+    yield ['-m','src.cache_ties','--run',*w]
     yield ['-m','src.diagnostics','primary','unscaled16','unscaled64','largefull','neighbors','factorial']
     for tag in ('probe','mixed','step'):
         yield ['-m','src.'+tag,*w]
@@ -97,7 +99,7 @@ def isolated(profile,root=ROOT):
     return base
 
 
-def compare(reference,local,names):
+def compare(reference,local,names,fields=receipts.FIELDS):
     total=0
     for tag in sorted(names):
         def read(folder):
@@ -107,7 +109,7 @@ def compare(reference,local,names):
             return data
         a,b=read(reference),read(local)
         if a.keys()!=b.keys():raise ValueError(f'{tag} trial set')
-        for trial,x in a.items():receipts.match(x,b[trial])
+        for trial,x in a.items():receipts.match(x,b[trial],fields=fields)
         total+=len(a)
     return total
 
@@ -142,6 +144,10 @@ def main():
         subprocess.run(invocation(args),cwd=base,env=env,check=True)
     count=compare(receipts.PUBLISHED,base/'results/receipts',names)
     if count!=expected:raise ValueError('inconsistent trial coverage')
+    if a.profile=='full':
+        extra=compare(ROOT/'results',base/'results',{'cache_ties'},
+                      fields=receipts.FIELDS+('parent_sha','run_sha','min_tied'))
+        print('Matched',extra,'additional minimum-byte controls.')
     print('Independent SimAI replay matched',count,'published inputs, byte counts, QP and PFC logs.')
 
 

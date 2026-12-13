@@ -20,6 +20,8 @@ def test_full_pipeline_has_every_group_and_all_prerequisites():
     evaluated=[t for s in steps if s[1]=='src.evaluate' for t in s[2:] if not t.startswith('--')]
     assert sorted(evaluated)==sorted(groups)
     assert modules.index('src.neighbors')>modules.index('src.design')
+    last_trace=max(i for i,c in enumerate(steps) if c[1]=='src.real')
+    assert last_trace<modules.index('src.trace_audit')<modules.index('src.cache_ties')<modules.index('src.evidence')
     assert modules.index('src.fidelity')>max(i for i,c in enumerate(steps) if c[1]=='src.evaluate')
     assert modules.index('src.cases')<modules.index('src.evidence')
     assert modules.index('src.closure')>modules.index('src.evidence')

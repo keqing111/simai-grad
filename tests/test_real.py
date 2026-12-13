@@ -13,6 +13,46 @@ def test_previous_only_and_capacity():
     with pytest.raises(ValueError): warm_cache(records,4,1,2,seed=2)
 
 
+def test_reverse_lru_and_independent_prefix_accounting():
+    from src.real import replay, CacheSpec
+    from src.trace_audit import recent_blocks, prefix_counts
+    history=[(0,1200,[1,2,3]),(1,1024,[1,4]),(2,900,[5,6])]
+    assert recent_blocks(history,[0,0,1],2)=={0:{1,4},1:{5}}
+    rows=[(0,1200,[0,1,2])]*128+[(1000,1024,[0,1]),(1500,1034,[8,1,2])]
+    s=CacheSpec(hosts=16,offset=128,n=2,load=0,scale=128,choices=4,cache_blocks=4)
+    flows,_=replay(s,5,rows)
+    counts=prefix_counts(s,5,rows,flows)
+    assert counts['no_hit']==counts['shared_hit']==1 and counts['different']==0
+    options=flows[0].offers
+    flows[0]=replace(flows[0],offers=(replace(options[0],size=1),*options[1:]))
+    with pytest.raises(ValueError, match='candidate payload'):
+        prefix_counts(s,5,rows,flows)
+
+
+def test_cache_source_counts_are_per_sender_and_keep_same_tick_completions():
+    from src.evaluate import check_cache_sources
+    def flow(src,t,end,n):
+        return dict(src=src,ready_ns=t,launch_ns=t,finish_ns=end,tx_n=n)
+    rows=[flow(0,0,5,0),flow(1,1,6,0),flow(0,5,12,1),flow(0,6,14,1)]
+    check_cache_sources(rows)
+    with pytest.raises(ValueError,match='source count'):
+        check_cache_sources([*rows,flow(0,7,15,1)])
+    with pytest.raises(ValueError,match='ordered'):
+        check_cache_sources([*rows,flow(1,5,10,1)])
+
+
+def test_integer_netkv_replay_checks_capping_and_metadata():
+    from src.evaluate import check_netkv
+    entry=dict(policy='netkv+social',choices=2,edge=100,netkv_active_max=30,cap_hits=1,cap_changes=1)
+    traffic=['0 0 5 200 -1 -1 0 0 5 200 0 6 100 180']
+    flows=[dict(tx_n=30,dst=5)]
+    check_netkv(entry,flows,traffic)
+    with pytest.raises(ValueError,match='cap_changes'):
+        check_netkv({**entry,'cap_changes':0},flows,traffic)
+    with pytest.raises(ValueError,match='destination'):
+        check_netkv(entry,[dict(tx_n=30,dst=6)],traffic)
+
+
 def test_cache_preserves_last_token_and_offer_identity():
     from src.real import replay, CacheSpec
     rows=[(0,1200,[0,1,2]) for _ in range(128)]
