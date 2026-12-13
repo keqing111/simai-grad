@@ -125,6 +125,30 @@ def full_page(book):
 """,'small')
 
 
+def load_steps(d,pair=B):
+    """Adjacent differences in percentage points, resampling shared seeds together."""
+    out=[]
+    previous=None
+    for block in cases(d):
+        r=compare(block,pair)
+        if r['pairs']<2 or block.load.nunique()!=1:raise ValueError('invalid load group')
+        load=float(block.load.iloc[0])
+        x=block[block.policy==pair[0]].set_index('seed').sort_index()[['n','bytes']]
+        costs=block.pivot(index='seed',columns='policy',values='mean_us').loc[x.index,list(pair)]
+        a,b=costs.to_numpy(float).T
+        ids=resampling(len(x))
+        draws=100*(1-b[ids].sum(axis=1)/a[ids].sum(axis=1))
+        effects=100*(1-b/a)
+        if previous is not None:
+            last,keys,mean,rep,per_seed=previous
+            if load<=last or not x.equals(keys):raise ValueError('unmatched load inputs')
+            lo,hi=np.quantile(draws-rep,[.025,.975])
+            out.append(dict(start=last,end=load,change=r['gain_pct']-mean,low=lo,high=hi,
+                            decreased=int((effects<per_seed).sum()),pairs=len(x)))
+        previous=load,x,r['gain_pct'],draws,effects
+    return out
+
+
 def load_page(book,d=None):
     if d is None:d=study('load')
     x=[f'{g.iloc[0].load:.2f}' for g in cases(d)]
@@ -139,6 +163,13 @@ def load_page(book,d=None):
     def regression(pair):
         names=[k for k,y in zip(x,series(d,pair)) if y<0]
         return '、'.join(names) if names else '本组未观察到'
+    comparison=''
+    for step in load_steps(d):
+        if (step['start'],step['end'])==(.80,.95):
+            comparison=(f"从 0.80 到 0.95，联合相对两阶段的平均降幅变化为 {step['change']:.2f} 个百分点，"
+                        f"95% 配对区间为 {step['low']:.2f} 至 {step['high']:.2f}。"
+                        f"{step['pairs']} 个种子中有 {step['decreased']} 个降幅减小。"
+                        "这是[事后比较](../docs/load.md)，两档使用同一组重采样索引。")
     book.page('负载边界　/　均匀到达','从轻载到超载，比较基线会改变判断',f"""
 {plot}
 
@@ -148,7 +179,7 @@ def load_page(book,d=None):
 
 相对逐链路 count，固定目的方案出现负平均降幅的名义负载为 **{regression(CA)}**。相对 joint+count，联合方案出现负平均降幅的名义负载为 **{regression(CB)}**。这里只列离散采样的符号变化，不把相邻两点当作严格的切换阈值。
 
-轻载时并发机会有限。高负载时预测进展会受到瓶颈切换、后续到达、动态拥塞反馈和端点共享影响。估计项更复杂，未必在所有负载上优于流数。
+{comparison}
 
 每个单元 1,024 个请求。1.10 的名义输入速率大于上联合计容量，排空前的积压会受窗口长度影响。对长期超载应联用准入或限流。详见[负载扫描](../results/load.csv)。
 """,'small')

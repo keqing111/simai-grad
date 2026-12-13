@@ -62,3 +62,16 @@ def test_joint_extra_time_is_a_paired_network_difference_not_host_time():
     d=data().query('case==0').copy()
     d.loc[d.policy=='rack+social','input_sha']='wrong'
     with pytest.raises(ValueError):extra_time(d)
+
+
+def test_adjacent_loads_use_same_seed_draw_for_both_effects():
+    from src.regimes import load_steps
+    a=data().query('case==0').copy()
+    a.loc[a.policy=='joint+social','mean_us']=[90.,40.,80.]
+    b=a.assign(case=1,load=.7,input_sha=a.input_sha+'b')
+    b.loc[b.policy=='joint+social','mean_us']+=4
+    v,=load_steps(pd.concat([b,a]).sample(frac=1,random_state=42))
+    assert [v['change'],v['low'],v['high']]==pytest.approx([-4]*3)
+    assert v['decreased']==3
+    with pytest.raises(ValueError):load_steps(pd.concat([a,b[b.seed!=6]]))
+    with pytest.raises(ValueError):load_steps(pd.concat([a,b.assign(bytes=123)]))
