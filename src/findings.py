@@ -99,7 +99,7 @@ def ablations(book,d):
 
 ### 当时有无未被使用的替代路径
 
-对 ark_rand，在实际接收端有完全空闲路径却选中有竞争路径的请求占 {share('ark_rand','avoidable_fixed')}。对 rescap，这一比例为 {share('rescap','avoidable_fixed')}，但仍有 {share('rescap','unavoidable_fixed')} 的请求在接纳时找不到完全空闲路径。这解释了继续比较忙路径的动机。
+这里的空闲仅指源叶上联和目的叶下联都没有在途流，不计两端网卡。存在空闲脊却选中忙脊的请求，ark_rand 占 {share('ark_rand','avoidable_fixed')}，rescap 占 {share('rescap','avoidable_fixed')}。rescap 仍有 {share('rescap','unavoidable_fixed')} 的请求在接纳时找不到空闲脊，需要进一步比较各路径的竞争程度。
 
 src 和 dst 仅看一端，p2c 在两个脊间比较，ff 只接受两段均空闲的脊，找不到时随机回退。social 仍固定接收端，只把评分换成四段联合代价。见[状态重算](../results/decisions/primary.csv)。
 """,'dense')

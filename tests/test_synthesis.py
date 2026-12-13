@@ -30,6 +30,15 @@ def test_range_does_not_disguise_negative_interaction():
     with pytest.raises(ValueError):direction(1.,-.5)
 
 
+def test_same_decisions_are_compared_in_the_summary():
+    from src.synthesis import transfer_row
+    from src.evaluate import load
+    p=load('primary')
+    assert transfer_row('main',p)[1:6]==['64','1,536','1/128','12/12','8.40%']
+    for bad in [p.assign(choices=1),p.assign(load=.9),p.assign(scale=p.seed)]:
+        with pytest.raises(ValueError):transfer_row('mixed',bad)
+
+
 def test_tallies_equal_registry_cover_every_group_and_include_repeats():
     from src.synthesis import totals
     from src.evidence import expected

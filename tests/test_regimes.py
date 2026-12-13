@@ -75,3 +75,15 @@ def test_adjacent_loads_use_same_seed_draw_for_both_effects():
     assert v['decreased']==3
     with pytest.raises(ValueError):load_steps(pd.concat([a,b[b.seed!=6]]))
     with pytest.raises(ValueError):load_steps(pd.concat([a,b.assign(bytes=123)]))
+
+
+def test_one_sided_charge_does_not_move_baseline_or_allow_changed_input():
+    from src.regimes import against_ideal
+    from src.findings import B, gain
+    ideal=data().query('case==0').assign(control_ns=0,lag_ns=0,service_ns=0)
+    delayed=ideal.assign(case=1,control_ns=50_000,mean_us=ideal.mean_us+50)
+    assert gain(delayed,B)>0
+    assert against_ideal(ideal,delayed,B)['gain_pct']==pytest.approx(-40)
+    with pytest.raises(ValueError):against_ideal(delayed,ideal,B)
+    with pytest.raises(ValueError):against_ideal(ideal,delayed.assign(input_sha='other'),B)
+    with pytest.raises(ValueError):against_ideal(ideal,pd.concat([ideal,delayed]),B)

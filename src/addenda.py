@@ -58,11 +58,16 @@ def shift_line(r):
 
 
 def fidelity_page(book):
+    from .findings import study,compare,CA,B
     df=table('fidelity')
     d=df[df.metric=='mean_us']
     data=[shift_line(r) for r in d.to_dict('records')]
     changed=int((d.full*d.compressed<0).sum())
     peak=max(abs(d.change))
+    tails=[compare(study(tag),pair,'p99_us') for tag in ('unscaled16','match16') for pair in (CA,B)]
+    uncertain=sum(r['ci95_low']<=0<=r['ci95_high'] for r in tails)
+    tail_change='，'.join(f"{label}从 {percent(tails[i]['gain_pct'],2)} 变为 {percent(tails[i+2]['gain_pct'],2)}"
+                        for i,label in enumerate(('A 对计数','B 对两阶段')))
     book.page('有效性　/　逐条配对','缩放字节量会让收益变化多少',f"""
 原字节量组各增加一份 1/128 的成对副本，共 90 次模拟。逐条核对 15 份输入中的 15,000 个请求。端点、四候选、顺序和算法均不变。所有载荷恰好除以 128，缩放时刻乘以 128 后与原时刻相差不超过 64 ns。两边都关闭逐包出口观察，保留 QP 日志。
 
@@ -80,7 +85,7 @@ def fidelity_page(book):
 
 这 {len(data)} 行中，有 {changed} 行跨种子平均效果的方向翻转。平均降幅的最大偏差为 {peak:.2f} 个百分点。协议反馈周期、包头、传播时延和最大包长均未随载荷缩放，包数与拥塞反馈次数也会改变。不能把缩放作为无损加速。
 
-这项检查固定每次 1,000 条请求。1/256 的规模组仍需单独解释。详见[缩放协议](../docs/diagnostics.md)与[平均、P95、P99 配对表](../results/fidelity.csv)。
+16 端点的 P99 降幅中，{tail_change}。四个 95% 区间中有 {uncertain} 个包含零。每次固定 1,000 条请求，1/256 的规模组另计。见[缩放协议](../docs/diagnostics.md)与[配对表](../results/fidelity.csv)。
 """,'dense')
 
 
@@ -164,9 +169,9 @@ def release_page(book):
 
 **字面清除**按第 27 行操作，任何流完成都会删掉路径记录。**实际占用**记录每个脊上的所有在途流，最后一条完成时才重新开放，属于额外对照。每种实现都选择最小空闲编号。满时用同一条请求对应的随机数回退。
 
-### 双叶四脊、25 QPS 的配对实验
+### 双叶四脊的配对实验
 
-每次 1,000 条请求。耗时列原量使用 ms，缩放组使用 μs。降幅均相对同组 ECMP。原量一组使用同一个种子，缩放组使用六个种子，包括原量种子。
+每次 1,000 条请求，降幅均相对同组 ECMP。原量组为 25 QPS，耗时用 ms。缩放组将字节和到达间隔同除 128，模拟时钟下为 3,200 QPS，耗时用 μs。缩放组的六个种子包括原量组唯一的种子。
 
 {grid(['载荷','释放规则','平均耗时','平均降幅','P95 降幅','回退比例'],rows)}
 

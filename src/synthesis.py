@@ -114,6 +114,54 @@ def opening(book,index):
 """,'cover')
 
 
+def transfer_row(label,d):
+    """Keep the two policies and the nominal load fixed across studies."""
+    if (d.empty or not d.choices.eq(4).all() or not d.load.eq(.65).all()
+            or d[['hosts','n','scale']].drop_duplicates().shape[0]!=1):
+        raise ValueError('expected one four-receiver study at 0.65')
+    g=compare(d,B)
+    if g['pairs']<2:
+        raise ValueError('no replication')
+    settings=d.iloc[0]
+    return [label,f'{int(settings.hosts):,}',f'{int(settings.n):,}',
+            '原量' if settings.scale==1 else f'1/{int(settings.scale)}',
+            f"{g['wins']}/{g['pairs']}",percent(g['gain_pct'],2),
+            f"{percent(g['ci95_low'],2)} 至 {percent(g['ci95_high'],2)}"]
+
+
+def conclusion(book):
+    from .regimes import against_ideal
+    blocks=[('主组',study('primary')), ('四段复验',study('factorial').query('choices==4')),
+            ('原量复验',study('unscaled64')), ('原量短窗',study('largefull')),
+            ('扩展拓扑',study('scale2k'))]
+    stats=[transfer_row(name,d) for name,d in blocks]
+    busy=study('load').query('load==1.10')
+    timing=study('timing')
+    ideal=timing.query('control_ns==0 and lag_ns==0 and service_ns==0')
+    delayed=timing.query('control_ns==100000 and lag_ns==100000 and service_ns==100000')
+    charged=against_ideal(ideal,delayed,B)
+    wait=delayed.loc[delayed.policy==B[1],'mean_control_ns'].mean()/1000
+    book.page('研究结论　/　适用条件','哪些收益值得保留，哪些条件会改变选择',f"""
+### 有多个可行解码端，优先检验联合选择
+
+保持四个候选、相同的路径评分和 0.65 的名义负载，比较先选端再选路与同时选择两者。下表给出联合方案相对分步方案的平均 FCT 降幅和种子配对区间。每行单独计算，端点数、请求数和缩放比例不能互相替代。
+
+{grid(['组别','端点','请求/次','字节与间隔','胜出','降幅','95% 区间'],stats)}
+
+单候选时两个方法做出相同选择。候选数量由服务端约束决定。公开数据中缺少真实预填充完成时刻，原时间窗口内打散同一时刻的请求后，链路争用和联合收益几乎消失。可行候选和竞争都影响收益。
+
+### 简单计数仍是必要对照
+
+固定接收端时，主组按剩余需求选路对随机空闲预留{change(gain(blocks[0][1],A))}，对逐链路计数{change(gain(blocks[0][1],CA))}，同时损失了短请求的平均性能。能同时换端和改路时，名义负载 1.10 下的联合方案对分步选择{change(gain(busy,B))}，对同样可联合选择的计数法{change(gain(busy,CB))}。过载组只评价有限窗口。
+
+### 计入控制等待后，结论是否改变
+
+发放、反馈和串行处理各 100 μs 时，联合选择平均等到发包需 {us(wait)} μs。与承受同样开销的分步方案相比，平均 FCT {change(gain(delayed,B))}。若分步对照无需等待，联合方案相对它的平均 FCT {change(charged['gain_pct'])}。因此部署评估需要把控制路径也计入完成时间。
+
+这些结论只覆盖网络传输。前缀命中、显存限制和接收端计算队列需用实际服务数据校准，无法由网络节省直接推出首 token 加速。
+""",'dense')
+
+
 def archive(book,index):
     rows=[[r['name'],f"{r['trials']:,}",f"{r['requests']:,}",f"{r['bytes']/1e12:,.3f}",
            f"{r['observed']:,}"] for r in totals(index)]

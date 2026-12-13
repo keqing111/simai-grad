@@ -36,6 +36,7 @@ def render():
     regimes.extra_time_page(report)
     regimes.timing_page(report)
     addenda.controller_page(report)
+    synthesis.conclusion(report)
     synthesis.archive(report,index)
     return report
 

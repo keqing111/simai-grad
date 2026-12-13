@@ -117,7 +117,7 @@ def full_page(book):
 
 {grid(['端点','路径预留','rescap','两阶段','联合选择'],values)}
 
-16 端点首个种子与论文复现的 25 QPS 重复。不同入口的 ECMP 和 ARK 结果对齐只用于一致性检查。64 端点使用 6 个独立种子。与缩放组相比还改变了请求数和随机序列，这里检验结果方向，不把组间差异全归于缩放。
+16 端点首个种子与论文复现的 25 QPS 重复。不同入口的 ECMP 和 ARK 对齐只用于一致性检查。64 端点使用 6 个种子，与每次 1,536 条请求的主组在种子和请求数上均不同。下一页用同一批 1,000 条请求的配对副本隔离缩放影响。
 
 ### 1,024 端点的短窗口
 
@@ -170,7 +170,7 @@ def load_page(book,d=None):
                         f"95% 配对区间为 {step['low']:.2f} 至 {step['high']:.2f}。"
                         f"{step['pairs']} 个种子中有 {step['decreased']} 个降幅减小。"
                         "这是[事后比较](../docs/load.md)，两档使用同一组重采样索引。")
-    book.page('负载边界　/　均匀到达','从轻载到超载，比较基线会改变判断',f"""
+    book.page('负载边界　/　均匀选端，泊松到达','从轻载到超载，比较基线会改变判断',f"""
 {plot}
 
 {grid(['负载','A 对预留','A 对计数','B 对两阶段','B 对联合计数','B 对两阶段 P95'],rows)}
@@ -243,6 +243,15 @@ def fabric_page(book):
 """,'small')
 
 
+def against_ideal(ideal, costed, pair):
+    """Charge only the treatment for the controller. Require matching packet inputs."""
+    if (ideal.empty or not ideal[['control_ns','lag_ns','service_ns']].eq(0).all().all()
+            or ideal['case'].nunique()!=1 or costed['case'].nunique()!=1):
+        raise ValueError('expected one ideal and one cost scenario')
+    paired=pd.concat([ideal[ideal.policy==pair[0]],costed[costed.policy==pair[1]]])
+    return compare(paired.assign(case=0),pair)
+
+
 def timing_page(book):
     d=study('timing')
     chunks=cases(d)
@@ -252,12 +261,12 @@ def timing_page(book):
         v=x.iloc[0]
         costs='/'.join(f'{v[k]/1000:g}' for k in ['control_ns','lag_ns','service_ns'])
         wait=x[x.policy==B[1]].mean_control_ns.mean()/1e3
-        vs0=lambda p:gain(pd.concat([ideal[ideal.policy==p[0]],x[x.policy==p[1]]]).assign(case=0),p)
+        vs0=lambda p:against_ideal(ideal,x,p)['gain_pct']
         rows.append([costs,f'{wait:,.1f}',percent(gain(x,CA)),percent(vs0(CA)),percent(gain(x,B)),percent(vs0(B))])
     z=study('primary').groupby('policy').mean(numeric_only=True)
     qps=.65*1600e9/8/MEAN_BYTES*128
     book.page('部署边界　/　控制器开销','把控制等待计入 FCT 后还有多少收益',f"""
-理想组的计算测时不影响网络事件。此处显式设置单控制器串行处理时间、决策完成到网卡发放的等待、以及完成通知回到控制器的延迟。控制器从接纳时就登记新流。下表的设置依次为 **发放 / 反馈 / 串行处理**，单位 μs。
+64 端点，名义负载 0.65，字节和间隔同除 128。每次 1,024 条请求，六个种子。下表设置依次为 **发放 / 反馈 / 串行处理**，单位 μs，分别指决策完成到网卡发放的等待、完成通知延迟和单控制器处理耗时。
 
 {grid(['三项设置','发放前耗时 μs','A 同成本','A 对零成本','B 同成本','B 对零成本'],rows)}
 
@@ -265,7 +274,7 @@ A 与链路计数比，B 与两阶段比。“同成本”对两种方法施加�
 
 ### 实现成本与可用预算
 
-主组中，单次接纳在本机的 P50 与 P95 分别为以下数值。每次运行先计算分位数，再跨种子平均。
+下表另用主组每次 1,536 条请求的本机测时。先取单次接纳的 P50 与 P95，再跨 12 个种子平均。计时不影响仿真事件。
 
 {grid(['策略','P50 μs','P95 μs'],[[k,f"{z.loc[k,'schedule_p50_ns']/1000:.2f}",f"{z.loc[k,'schedule_p95_ns']/1000:.2f}"] for k in (CA[0],A[1],B[0],B[1])])}
 
