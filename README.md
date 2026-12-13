@@ -2,6 +2,8 @@
 
 **本项目旨在完成可复现的硕士毕业设计研究闭环。** 从论文机制出发，构造可审计的工作负载，在 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 中做包级仿真，组合算法、拆解收益，再用新布局、负载、规模和强对照验证。结论限于通信阶段。
 
+**[研究结论与两项贡献](docs/conclusions.md)** 汇总同一批布局上原序、近邻、统一择序和组合方案的绝对耗时，解释各自的收益、局限和适用条件。
+
 ## 当前重点 · 异构上联下的 AllReduce
 
 [21 页图文报告（PDF）](reports/layout.pdf) · [可在线阅读的 Markdown](reports/layout.md) · [128 端点逐轮交互页](reports/layout.html) · [固定复验规则](docs/layout_protocol.md)
