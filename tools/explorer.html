@@ -102,6 +102,9 @@ function interval(a,b){
 const methods={
 ecmp:'每个队列对随机选择源端口，由交换机哈希转发。',
 ark:'有向叶对分表，预留最小空闲脊。脊全部已预留时随机回退。',
+ark_literal:'任一流完成时清除所在脊的预留。即使它是回退流也会清除。',
+ark_live:'按实际在途数判断脊是否空闲，全部忙时随机回退。',
+fair:'用新旧请求原始大小之比加权旧流的额外延迟，同时计入自身瓶颈时间。',
 ark_rand:'有向叶对分表，在空闲脊之间随机选择。全忙时随机回退。',
 ark_global:'跨叶对共用一张预留表，全忙时随机回退。',
 ff:'优先两段同时空闲的路径，否则随机回退。',
@@ -117,11 +120,11 @@ social:'同时考虑四段中最慢的服务时间和对每条旧流的额外影
 socialcap:'考虑对其他流的影响，使用登记长度，省去进度估计。',
 self:'以四段服务时间中的最大值计价，省去对其他流的影响。',
 repeat:'在每段链路累计对其他流的影响，同一旧流可能重复计入。'};
-const stages={joint:'接收端与路径一起选择。',jsq:'取接收网卡在途流最少的候选，再选路。',rack:'先按接收网卡在途流数选择，再按机架在途总数破平，最后选路。',joincap:'按接收网卡截断需求选端后再选路。',netkv:'在同网络层级内，按有效字节、同源在途数与外部代价选择解码端，再选路。'};
+const stages={joint:'接收端与路径一起选择。',jsq:'取接收网卡在途流最少的候选，再选路。',rack:'先按接收网卡在途流数选择，再按机架在途总数破平，最后选路。',joincap:'按接收网卡截断需求选端后再选路。',netkv:'在同网络层级内，按有效字节、同源在途数与外部代价选择解码端，平局取首个，再选路。',minbytes:'只保留最少字节的全部候选，再一起选择接收端与路径。'};
 const desc=name=>{let parts=name.replace(/_ack$/,'').split('+');let last=parts.pop();return (stages[parts[0]]||'固定第一候选。')+(methods[last]||last)+(name.endsWith('_ack')?'可即时读取发送端确认进度。':'')};
 const fmt=(v,d=2)=>v.toLocaleString('zh-CN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const mean=xs=>xs.reduce((t,x)=>t+x,0)/xs.length;
-const pct=v=>(v>0?'+':'')+fmt(v,1)+'%';
+const pct=v=>(v>0?'+':'')+fmt(v,Math.abs(v)<1?2:1)+'%';
 function set(id,opts,current){
  const x=$(id); x.replaceChildren(...opts.map(([v,t])=>new Option(t,v)));
  if(opts.some(([v])=>String(v)===String(current))) x.value=current;
@@ -135,7 +138,7 @@ function config(){
  panel=all[+$('case').value];const a=Object.keys(panel.data),both='joint+social';
  const has=k=>a.includes(k), each=a.map(x=>[x,x]);
  let prev=panel.tag===lastGroup, b=prev?$('base').value:'',m=prev?$('method').value:'';
- if(!has(b)||!has(m)){b=has('rack+social')?'rack+social':has('rack+rescap')?'rack+rescap':has('joint+bwrh')?'joint+bwrh':has('ecmp')?'ecmp':a[0];
+ if(!has(b)||!has(m)){b=has('minbytes+social')?'minbytes+social':has('rack+social')?'rack+social':has('rack+rescap')?'rack+rescap':has('joint+bwrh')?'joint+bwrh':has('ecmp')?'ecmp':a[0];
  m=has(both)?both:has('ark')?'ark':a[a.length-1]}
  lastGroup=panel.tag;
  set('base',each,b);set('method',each,m);
@@ -143,9 +146,9 @@ function config(){
  set('metric',titles.slice(0,panel.data[a[0]][0].length).map((t,i)=>[i,t]),$('metric').value||'0');
  $('summary').textContent=panel.note;
  pathBase=['ark_rand','ark','bwrh','count'].find(has);
- joinBase=['rack+social','rack+rescap','joint+bwrh'].find(has);
+ joinBase=['rack+social','rack+rescap','joint+bwrh','minbytes+social'].find(has);
  $('paths').disabled=!has('rescap')||!pathBase;
- $('joint').textContent=joinBase==='joint+bwrh'?'联合选择与 BWR':'两阶段与联合调度';
+ $('joint').textContent=joinBase==='joint+bwrh'?'联合选择与 BWR':joinBase==='minbytes+social'?'并列选择与全候选':'两阶段与联合调度';
  $('joint').disabled=!has(both)||!joinBase;
  $('ecmp').disabled=!has('ecmp');draw()
 }
@@ -178,6 +181,7 @@ function draw(){
  for(let [id,k] of [['aboutBase',b],['aboutMethod',m]]){
   let e=document.createElement('b');e.textContent=k;$(id).replaceChildren(e,document.createTextNode(desc(k)))}
  $('warning').textContent=b===m?'两侧为同一方法。':b.includes('+')!==m.includes('+')?'两侧的接收端选择权限不同。这里包含改变目的端的收益。':panel.tag==='mixedcache'?'有些方法通过选择更高的命中率改变了传输字节，请对照最后一列。':'每个种子下的请求到达与可行候选集合均已配对。';
+ if(panel.tag==='cache_ties'&&b!==m) $('warning').textContent='按筛选前的请求配对。netkv 按顺序取首个最少字节者，minbytes 在并列者中选，只有 joint 可以多传数据。';
  $('head').innerHTML='<tr><th>代码</th><th>所选指标降幅</th><th>平均 FCT · ms</th><th>P95 · ms</th><th>P99 · ms</th><th>发送量 · GB</th></tr>';
  $('values').replaceChildren(...arr.map(k=>{
   const r=document.createElement('tr');r.className=k===m?'on':k===b?'old':'';

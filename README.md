@@ -72,6 +72,8 @@
 
 ## 分离式推理的跨机架 KV 缓存传输
 
+[37 页 KV 研究报告（PDF）](reports/report.pdf) · [在线阅读正文](reports/report.md) · [97 个场景的离线交互页](reports/explorer.html) · [逐组证据](results/index.csv)
+
 当分离式推理系统迁移 KV 缓存时，调度器能否利用已有传输的剩余需求，同时减轻路径碰撞和接收端竞争？
 
 | 环节 | 要解决的问题 | 可核对的产物 |
@@ -81,7 +83,7 @@
 | 反例与修正 | 强基线能否替代复杂模型？短流是否受损？ | [直接先例及对照](docs/neighbors.md)、[决策误差与混合业务](docs/diagnostics.md) |
 | 独立复验 | 换种子、用原字节量、增加端点或改变请求分布后，收益能否保持？ | [公开轨迹的映射](docs/traces.md)、[逐次仿真核验](docs/receipts.md) |
 
-闭环验收要求从实验输入、实现、仿真记录追溯到统计结果和有条件的策略选择。无收益、退化和偏离论文数值的情况同样保留。当前主实验已完成，扩展验证仍在运行。
+KV 方向连同早期筛选共 4,394 次包级仿真，包含 8,398,038 条传输和 324.73 TB 模拟载荷。另加 24 次前缀并列对照，共 49,152 条传输。每次运行保留输入、传输量、QP 与流控摘要。重复对照不增加独立种子数。统计和核查方法见[复验指南](docs/reproduce.md)。
 
 ### KV 传输的主要发现
 
@@ -109,11 +111,17 @@
 
 [训练与推理共网](results/mixed.csv)另用 192 次运行核对共享链路的影响。一个或两个训练作业并发时，联合方案相对相同候选集下的分阶段方案将 KV 平均 FCT 缩短 3.7%–4.5%，训练平均作业完成时间缩短 0.1%–0.6%。每组 6 个种子，训练端和推理端分开，不模拟共享 GPU 的竞争。
 
+[规模扫描](results/effects/scale.csv)固定每架 8 个端点、4 个脊、名义负载 0.65，字节与间隔同除以 256。16、64、128、256、512、1,024 端点下，联合选择相对两阶段分别缩短平均 FCT 1.91%、9.10%、7.75%、7.26%、6.37%、6.36%。每一档的六个种子都改善。请求数随规模从 2,048 增至 8,192，各档从空网开始，差异同时受到启动与排空影响。
+
 [2,048 端点扩展](results/effects/scale2k.csv)采用 128 个机架、每架 16 个端点、8 个脊。每次 16,384 条请求，字节量和请求间隔同除以 256。五个种子下，固定接收端的剩余需求选路相对计数缩短平均 FCT 1.58%，联合选择相对分阶段策略缩短 7.03%。该组未按原字节量运行。
+
+[64 端点原字节量回放](docs/diagnostics.md)每次 1,000 个请求，共六个种子。联合选择使两阶段的平均 FCT 从 290.04 ms 降至 265.08 ms，缩短 8.61%，六次均改善。将同一批请求的字节与间隔缩至 1/128，平均降幅为 8.23%。一个种子的 P99 从改善 5.76% 变为恶化 3.76%。[严格配对结果](results/fidelity.csv)与上文每次 1,536 个请求的主组分开报告。
 
 [1,024 端点原字节量回放](docs/diagnostics.md)中，联合选择使两阶段的平均 FCT 从 217.91 ms 降至 207.55 ms，缩短 4.75%。将完全相同的 3,000 个请求按 1/128 配对回放，平均降幅变为 4.34%。三个种子中，P95 与 P99 各有一个种子发生优劣翻转。
 
 [公开请求轨迹](docs/traces.md)中，120 次原字节量、原时间尺度的窗口回放显示，对话、工具调用原时间戳组的联合选择相对两阶段分别缩短平均 FCT 0.95% 和 2.70%。打散同桶请求后，平均耗时几乎相同。另用 [120 次完整序列回放](results/timestamp.csv)将字节量除以 128、负载调到 0.65，打散后仍有竞争，两组降幅分别为 8.99% 和 8.97%。请求时间戳只用来近似 KV 可发送时刻。
+
+[前缀复用](docs/traces.md)另做 288 次仿真。无外加排队时，单层同速的 NetKV 适配版优先选择最少字节的接收端，平局取首个。补做的 [24 次对照](results/cache_ties.csv)只在并列者中按网络评分选择，传输量不变，平均 FCT 缩短 19.95% 至 29.12%。再允许多传数据，四个条件的额外降幅为 0.17% 至 5.61%。其中工具调用 128 块组平均降幅的区间跨零，P95 延长 0.95%。实验使用两份冻结前缀窗口，字节除以 128。
 
 [单次决策交互页](reports/decisions.html)从 192 次回放重建 96 对干预，只替换最后一次选择，之后不再注入流量。48 个固定接收端的选路时刻中有 10 次新请求更快但整体累计耗时增加，联合选择组有 3 次。时刻根据决策前的预测优势选取，不能把比例外推到随机请求。详见[配对方法](docs/step.md)。
 
@@ -178,7 +186,13 @@ python3 -m src.study --tag paper --seeds 20261212 --rates 25 5 30 1 10 15 20 --w
 
 ## 复现 KV 研究
 
-只有公开表格时，用 `python3 -m src.ark_summary` 重建 ARK 章节，或用 `python3 -m src.evaluate primary` 重算主组。离线交互页的生成方法见下方。需要从头跑完整验证时，按[全量复验文档](docs/reproduce.md)使用独立目录。
+只有公开表格时，在仓库根目录运行以下命令即可验证结果清单、重算比较、重建正文与交互页。检查和生成正文都不需要下载原始轨迹或编译 SimAI。需要从头跑完整验证时，按[全量复验文档](docs/reproduce.md)使用独立目录。
+
+~~~bash
+python3 -m src.closure --check
+python3 -m src.report
+python3 -m src.explorer
+~~~
 
 以下命令演示怎样分组运行。先完成准备阶段的原生样例、上面的 pilots 和两条 study 命令，它们产生 baseline 要读取的原始记录。design 和 real 负责启动实验，成功后再执行相应的 evaluate。加上 --raw 会逐条核对 SimAI 的 QP 完成日志和输入。已有原始记录时默认先核对哈希，若输入或程序改变则拒绝复用。
 
@@ -195,18 +209,13 @@ python3 -m tools.traces
 python3 tools/build_probe.py --netkv
 python3 -m src.real natural timestamp mixedcache --workers 8
 python3 -m src.evaluate discover refine load shape choices timing fabric scale scale2k unscaled16 unscaled64 natural timestamp mixedcache --raw
+python3 -m src.trace_audit
+python3 -m src.cache_ties --run --raw --workers 2
 ```
 
 只需查询实验数量时可执行 `python3 -m src.design primary scale --describe`。若要下载并提取论文，另安装 requirements-report.txt，执行 `python3 tools/papers.py`。需要联网访问原文，读取失败会记录在 papers/retrieval.tsv，不影响仿真。
 
-[独立误差检查与训练背景流协议](docs/diagnostics.md)提供可选的进度观察器和混合业务实验。浏览本地表格可以生成无需服务器的交互页面。
-
-```bash
-python3 -m src.explorer --tags dev pilot_ark --name development.html
-python3 -m src.explorer --tags primary dev pilot_ark --name explorer.html
-```
-
-用浏览器打开 reports/development.html 或 reports/explorer.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。前者只覆盖开发阶段，后者还包括主实验。
+[独立误差检查与训练背景流协议](docs/diagnostics.md)提供可选的进度观察器和混合业务实验。用浏览器打开 reports/explorer.html 即可切换基线、指标和条件，并下载当前条件的逐种子 CSV。选择“公开轨迹 · 最少字节并列”可比较按顺序选端、同字节量看网络和允许增加字节量三种方案。
 
 历史归档保留[预实验阶段的选题依据](reports/proposal.pdf)和[对应 Markdown](reports/proposal.md)，用于核对方案形成过程。生成 PDF 使用 Noto Sans CJK SC。字体与授权文件经 SHA-256 校验后留在本地。
 
@@ -214,5 +223,6 @@ python3 -m src.explorer --tags primary dev pilot_ark --name explorer.html
 python3 -m pip install -r requirements-report.txt
 python3 tools/fonts.py
 python3 -m src.layout_book --pdf
+python3 -m src.report --pdf
 python3 -m src.review --pdf
 ```

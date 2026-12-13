@@ -14,6 +14,7 @@ TITLES={
  'load':'负载变化','shape':'热点和突发','choices':'可选接收端数量',
  'fabric':'拓扑与拥塞控制','timing':'控制面开销','natural':'公开轨迹 · 原尺寸',
  'timestamp':'公开轨迹 · 到达形状','mixedcache':'公开轨迹 · 前缀与排队',
+ 'cache_ties':'公开轨迹 · 最少字节并列',
  'mixed':'共网 · 训练与 KV 迁移','neighbors':'补充 · BWR 与确认反馈',
  'pilot_ark':'ARK 缩放预实验','dev':'开发筛选 · 非确认性'
 }
@@ -41,6 +42,8 @@ def describe(tag,i,r):
         name=f"发放 {r['control_ns']/1e3:g} · 反馈 {r['lag_ns']/1e3:g} · 服务 {r['service_ns']/1e3:g} μs"
     elif tag in ('natural','timestamp'):
         name=shape+' · '+('时间桶内打散' if r['jitter'] else '保留时间形状')
+    elif tag=='cache_ties':
+        name=f"{shape} · {r['cache_blocks']} 块 · 无计算代价"
     elif tag=='mixedcache':
         name=f"{shape} · {r['cache_blocks']} 块 · "+('含假设计算代价' if r['penalty'] else '无计算代价')
     elif tag in ('scale','scale2k'):
@@ -59,6 +62,8 @@ def describe(tag,i,r):
     if tag=='neighbors':note+='事后对照。后缀 _ack 允许调度器直接读取发送端确认进度。其余算法只用接纳与完成事件。'
     if tag=='timestamp':note+='到达间隔经过统一缩放，目标负载 0.65。'
     if tag=='mixedcache':note+='不同选择的实际传输量可变。额外代价来自假设的排队和首步时间。'
+    if tag=='cache_ties':
+        note+='事后补充的 24 次仿真复用前缀组的六个种子。minbytes 只保留并列最省流量的候选，joint 保留全部四个候选。'
     if r['shape']=='hot':note+='首选接收端有 62.5% 的概率落在前四分之一节点。'
     if r['load']>=1 or (r['shape']=='hot' and r['load']>=.4):note+='可能超载，仅解释有限窗口。'
     return name,note
@@ -69,7 +74,7 @@ def panels(tag,frame):
     by='qps' if tag in ('paper','pilot_ark') else 'case'
     for idx,f in frame.groupby(by):
         if f.duplicated(['seed','policy']).any():raise ValueError('duplicate results')
-        keys=['input_sha','n']+([] if tag=='mixedcache' else ['bytes'])
+        keys=['input_sha','n']+([] if tag in ('mixedcache','cache_ties') else ['bytes'])
         if (f.groupby('seed')[keys].nunique()!=1).any().any():raise ValueError('trial mismatch')
         seeds=sorted(map(int,f.seed.unique()))
         methods={}
@@ -115,6 +120,9 @@ def collect(tags):
         elif tag=='releasefull':
             from .release import combined
             df=combined()
+        elif tag=='cache_ties':
+            from .cache_ties import paired,DATA
+            df=paired(load('mixedcache'),pd.read_csv(DATA))
         elif tag=='mixed':
             from . import mixed
             from .extras import check_keys

@@ -73,6 +73,21 @@ def sample(seed):
     return effects
 
 
+def verify_raw_groups(index):
+    from .evaluate import groups,audit_group
+    from .extras import verify_probe,verify_mixed
+    # Keep the group column so the identity returned by every audit is checked too.
+    by_tag=index.set_index('group',drop=False,verify_integrity=True)
+    extra={'probe':verify_probe,'mixed':verify_mixed}
+    for tag in [*groups,*extra]:
+        if tag in extra:
+            info=extra[tag](pd.read_csv(evidence.BASE/f'{tag}.csv'),receipts.ROOT_RUN/tag)
+        else:
+            info=audit_group(tag)
+        for key,value in info.items():
+            if by_tag.loc[tag,key]!=value:raise ValueError(f'{tag} raw audit mismatch for {key}')
+
+
 def check(raw=False):
     """Verify the immutable digest list before recomputing effects from published tables."""
     csv_count=evidence.check_manifest()
@@ -85,17 +100,7 @@ def check(raw=False):
     extra=effects(raw=raw)
     print('Additional minimum-byte controls',len(CELLS),'contrasts',len(extra))
     if raw:
-        from .evaluate import groups,audit_group
-        from .extras import verify_probe
-        by_tag=index.set_index('group',verify_integrity=True)
-        for tag in [*groups,'probe']:
-            if tag=='probe':
-                info=verify_probe(pd.read_csv(evidence.BASE/'probe.csv'),receipts.ROOT_RUN/'probe')
-            else:
-                info=audit_group(tag)
-                info.pop('group')
-            for key,value in info.items():
-                if by_tag.loc[tag,key]!=value:raise ValueError(f'{tag} raw audit mismatch for {key}')
+        verify_raw_groups(index)
         print('Recomputed flow, schedule and delay metrics from local KV logs')
     print('Verified',n,'receipt sets and',csv_count,'CSV files')
     print(index[['trials','requests','network_bytes','observed']].sum().to_string())

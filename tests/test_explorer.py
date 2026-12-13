@@ -71,6 +71,19 @@ def test_coexistence_only_offers_training_metrics_when_jobs_run():
     assert '训练' in b['note'] and '不可见' in b['name']
 
 
+def test_equal_payload_explorer_compares_with_both_original_controls():
+    from src.explorer import collect
+    from src.cache_ties import FIRST,FREE,TIED
+    views=collect(['cache_ties'])
+    assert len(views)==4
+    for view in views:
+        data=view['data']
+        assert set(data)=={FIRST,TIED,FREE}
+        assert len(view['seeds'])==6 and '并列' in view['note']
+        for a,b,c in zip(data[FIRST],data[TIED],data[FREE],strict=True):
+            assert len(b)==4 and a[3]==b[3]<=c[3]
+
+
 def test_interactive_ci_conforms_to_python_metric(tmp_path):
     import shutil,subprocess
     import numpy as np

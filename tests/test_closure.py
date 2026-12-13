@@ -94,3 +94,18 @@ def test_raw_closure_rejects_changed_repeated_flow_tables(tmp_path,monkeypatch,g
         for name in ('traffic.txt','fct.txt','pfc.txt'):(work/name).write_text('same')
         (work/'flows.csv').write_text(tag)
     with pytest.raises(ValueError,match='differ|changed repeated control'):closure.check(raw=True)
+
+
+def test_raw_index_checks_group_identity_for_main_probe_and_mixed(tmp_path,monkeypatch):
+    from src import closure,evidence,evaluate,extras
+    monkeypatch.setattr(evidence,'BASE',tmp_path)
+    monkeypatch.setattr(evaluate,'groups',{'primary':None})
+    monkeypatch.setattr(evaluate,'audit_group',lambda tag:dict(group=tag,trials=2))
+    index=pd.DataFrame([dict(group=k,trials=2) for k in ('primary','probe','mixed')])
+    for tag in ('probe','mixed'):
+        (tmp_path/f'{tag}.csv').write_text('trial\n1\n2\n')
+        monkeypatch.setattr(extras,'verify_'+tag,lambda d,path:dict(group=path.name,trials=len(d)))
+    closure.verify_raw_groups(index)
+    monkeypatch.setattr(extras,'verify_probe',lambda d,path:dict(group='other',trials=len(d)))
+    with pytest.raises(ValueError,match='probe raw audit mismatch for group'):
+        closure.verify_raw_groups(index)
