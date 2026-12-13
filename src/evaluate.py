@@ -76,6 +76,7 @@ def check_decisions(path,row,flows,first_choices):
     offered=8*sum(size for _,size in first_choices)/span/capacity if span else 0.
     checks=dict(link_load=offered,
                 moved=sum(r['dst']!=first for r,(first,_) in zip(flows,first_choices)),
+                collision=sum(r['up_n']>0 or r['down_n']>0 for r in flows)/len(flows),
                 active_sources=len({r['src'] for r in flows}),
                 active_decoders=len({r['dst'] for r in flows}),
                 mean_control_ns=sum(r['launch_ns']-r['ready_ns'] for r in flows)/len(flows),

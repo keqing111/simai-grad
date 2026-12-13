@@ -34,3 +34,13 @@ def test_natural_trace_label_preserves_time_and_load():
     a=trace_line(d)
     assert '对话' in a[0] and '打散' in a[0]
     assert '0.400' in a and '30.0%' in a and '−7.7%' in a
+
+
+def test_trace_occupancy_uses_per_request_counts_not_mean_of_window_ratios():
+    from src.tracebook import occupied
+    df=pd.DataFrame(dict(policy=['rack+social','rack+social','joint+social','joint+social'],
+                         n=[5,10,5,10],collision=[.2,.4,.4,.1]))
+    assert occupied(df)=='5 / 3'
+    with pytest.raises(ValueError):occupied(df.iloc[:-1])
+    df.loc[0,'collision']=.05
+    with pytest.raises(ValueError):occupied(df)

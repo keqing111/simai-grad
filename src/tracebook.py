@@ -6,6 +6,21 @@ from .regimes import cases
 LABELS={'conversation':'对话','toolagent':'工具','synthetic':'合成'}
 
 
+def occupied(d):
+    """Count admissions sharing either chosen trunk with at least one active flow."""
+    counts=[]
+    windows=[]
+    for policy in B:
+        x=d[d.policy==policy]
+        busy=x.n*x.collision
+        if x.empty or not (x.collision.between(0,1)&((busy-busy.round()).abs()<1e-7)).all():
+            raise ValueError('invalid overlap count')
+        windows.append(sorted(x.n))
+        counts.append(f'{int(busy.round().sum()):,}')
+    if windows[0]!=windows[1]:raise ValueError('unmatched window sizes')
+    return ' / '.join(counts)
+
+
 def trace_line(d):
     x=d.iloc[0]
     label=LABELS[x['shape']]+('·打散' if x.jitter else '·原序')
@@ -24,16 +39,18 @@ def cache_effect(d):
 def trace_page(book):
     natural,stamp=study('natural'),study('timestamp')
     header=['来源','负载','A 对预留','A 对计数','B 对两阶段','B 的 P95 降幅']
-    raw=grid(header,[trace_line(d) for d in cases(natural)])
+    raw=grid([*header,'占用次数'],[[*trace_line(d),occupied(d)] for d in cases(natural)])
     normalized=grid(header,[trace_line(d) for d in cases(stamp)])
     book.page('公开轨迹　/　到达时间','请求时间戳的粒度会改变判断吗',f"""
 [Mooncake 公开序列](https://github.com/kvcache-ai/Mooncake/tree/e6b51fa73d506b91af3c5ee1973975d238deb0b1/FAST25-release)提供输入长度和请求到达时刻。两条线上序列各有 1,180 个不同时间戳，常隔约 3 秒，同一时刻有多条记录。把同桶请求同时注入会放大突发。为此增加了“打散”对照，按原顺序在桶内均匀分布，最长 3 秒。
 
 ### 保留字节量和原始时间尺度
 
-两条线上序列各取 5 个互不重叠的 384 请求窗口，每个窗口配一个端点种子。每 token 128 KiB。表内负载用输入字节、首尾时间差和全部源叶上联容量计算。前三个效果列是平均 FCT 降幅，末列是联合选择相对两阶段的 P95 降幅。
+两条线上序列各取 5 个互不重叠的 384 请求窗口，每个窗口配一个端点种子。每 token 128 KiB。负载按输入字节、首尾时间差和源叶上联容量计算。前三个效果列是平均 FCT 降幅，第四列是联合选择相对两阶段的 P95 降幅。
 
 {raw}
+
+占用次数按“两阶段 / 联合”列出。每种策略的 1,920 个请求中，接纳时所选上联或下联已有传输就计一次。两个打散组都没有这种重叠，两种策略的平均时间也几乎相同。
 
 ### 在相同负载下比较到达形态
 
