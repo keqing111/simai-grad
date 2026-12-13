@@ -40,7 +40,7 @@ def trace_page(book):
     natural,stamp=study('natural'),study('timestamp')
     header=['来源','负载','A 对预留','A 对计数','B 对两阶段','B 的 P95 降幅']
     raw=grid([*header,'占用次数'],[[*trace_line(d),occupied(d)] for d in cases(natural)])
-    normalized=grid(header,[trace_line(d) for d in cases(stamp)])
+    normalized=grid([*header,'占用次数'],[[*trace_line(d),occupied(d)] for d in cases(stamp)])
     book.page('公开轨迹　/　到达时间','请求时间戳的粒度会改变判断吗',f"""
 [Mooncake 公开序列](https://github.com/kvcache-ai/Mooncake/tree/e6b51fa73d506b91af3c5ee1973975d238deb0b1/FAST25-release)提供输入长度和请求到达时刻。两条线上序列各有 1,180 个不同时间戳，常隔约 3 秒，同一时刻有多条记录。把同桶请求同时注入会放大突发。为此增加了“打散”对照，按原顺序在桶内均匀分布，最长 3 秒。
 
@@ -54,13 +54,13 @@ def trace_page(book):
 
 ### 在相同负载下比较到达形态
 
-完整对话 12,031 条，工具调用 23,608 条，另有合成 3,993 条。字节同除 128，等比例调整各序列的时间间隔，使负载均为 0.65。四个端点种子共享请求记录，不能当成四批独立的生产流量。
+每个种子使用完整对话 12,031 条，工具调用 23,608 条，另有合成 3,993 条。字节同除 128，调整各序列的时间间隔，使负载均为 0.65。占用次数合计四个端点种子。各种子共享请求记录。
 
 {normalized}
 
 ### 能从这些记录推断什么
 
-预填充结束时刻不可见，这里用请求到达时刻代替可发送时刻。端点分配、四个候选和 64 端点的网络均由仿真指定。打散是一种敏感性分析，不能据此恢复真实微突发或推断线上用户时延。见[抽样协议](../docs/traces.md)、[原字节窗口](../results/natural.csv)和[全序列回放](../results/timestamp.csv)。
+打散后，完整对话序列仍有链路竞争和联合调度收益。上下两表同时改变了时间尺度、载荷、采样窗口和端点种子，不能把差距归给单一因素。请求到达时刻代替了不可见的预填充结束时刻，64 个端点和候选由仿真指定。不能据此还原真实微突发或推算线上时延。见[抽样协议](../docs/traces.md)、[原字节窗口](../results/natural.csv)和[全序列回放](../results/timestamp.csv)。
 """,'dense')
 
 

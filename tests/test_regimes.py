@@ -44,3 +44,21 @@ def test_load_plot_and_strong_competitor_are_mandatory(tmp_path):
     md=b.compose()[0]
     assert '−5.6%' in md and 'count' in md and '0.80' in md
     assert (tmp_path/'figures/offered.svg').is_file()
+
+
+def test_joint_extra_time_is_a_paired_network_difference_not_host_time():
+    from src.regimes import extra_time
+    d=data().query('case==0').copy()
+    d['mean_us']+=d.seed*50
+    d.loc[d.policy=='joint+social','schedule_mean_ns']=26000
+    d.loc[d.policy=='joint+social','schedule_p50_ns']=1500
+    r=extra_time(d.sample(frac=1,random_state=3))
+    assert r['saving']==r['low']==r['high']==10
+    assert r['extra_mean']==25 and r['extra_p50']==1
+    d.loc[d.policy=='joint+social','mean_us']+=11
+    assert extra_time(d)['saving']==-1
+    d.loc[d.policy=='joint+social','schedule_mean_ns']=float('nan')
+    with pytest.raises(ValueError):extra_time(d)
+    d=data().query('case==0').copy()
+    d.loc[d.policy=='rack+social','input_sha']='wrong'
+    with pytest.raises(ValueError):extra_time(d)

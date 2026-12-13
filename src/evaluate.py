@@ -63,6 +63,15 @@ def contrast(frame,baseline,new,metric='mean_us',allow_heterogeneous=False):
                 ci975_low=float(interval[2]),ci975_high=float(interval[3]))
 
 
+def check_launches(flows,control_ns,service_ns):
+    """Replay the admission queue in arrival order, breaking ties by input id."""
+    free=0
+    for f in sorted(flows,key=lambda r:r['ready_ns']):
+        free=max(free,f['ready_ns'])+service_ns
+        if f['launch_ns']!=free+control_ns:
+            raise ValueError('incorrect controller launch time')
+
+
 def check_decisions(path,row,flows,first_choices):
     """Cross-check reported costs against the local run, including pre-send waits."""
     schedule=np.loadtxt(path/'schedule_ns.txt',ndmin=1)
@@ -123,7 +132,14 @@ def check_run(path,row,paths=False):
             if paths and (r['path']!=r['observed'] or r['packets']<(r['bytes']+mtu-1)//mtu):
                 raise ValueError('incorrect forwarding')
     verify_fct(p,rows)
-    if choices is not None:check_decisions(p,row,rows,choices)
+    if choices is not None:
+        opts=conf['options']
+        if opts.get('extra')!=[row['control_ns'],row['lag_ns'],row['service_ns']]:
+            raise ValueError(f'inconsistent control parameters for {p}')
+        if opts['audit']!=paths or opts['cc']!=row['cc'] or opts['mtu']!=row['mtu']:
+            raise ValueError(f'inconsistent network settings for {p}')
+        check_launches(rows,row['control_ns'],row['service_ns'])
+        check_decisions(p,row,rows,choices)
     m=metrics(rows)
     with (p/'pfc.txt').open() as f:m['pfc_pause']=sum(int(s.split()[-1])==1 for s in f)
     for k,v in m.items():

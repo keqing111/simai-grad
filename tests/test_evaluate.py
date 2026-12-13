@@ -92,6 +92,23 @@ def test_different_prefix_availability_compares_time_and_bytes():
     assert next(v for v in m if v['metric']=='bytes')['gain_pct']==50
 
 
+def test_control_launch_times_rebuild_serial_service_before_issue(tmp_path):
+    from src.evaluate import check_run,check_launches
+    from src.fabric import Spec,run_one
+    spec=Spec(n=24,scale=256,choices=4,shape='burst',burst=8,
+              control_ns=5300,lag_ns=7000,service_ns=9000)
+    r=run_one(tmp_path,spec,71,'joint+social')
+    assert r['mean_control_ns']>=5300+9000*4.5
+    assert check_run(tmp_path,r,paths=True)['requests']==24
+    for key in ['control_ns','lag_ns','service_ns']:
+        with pytest.raises(ValueError,match='control parameters'):
+            check_run(tmp_path,{**r,key:r[key]+1},paths=True)
+    records=[dict(ready_ns=t,launch_ns=s) for t,s in ((10,16),(10,20),(13,24),(40,46))]
+    check_launches(records,2,4)
+    records[2]['launch_ns']=23
+    with pytest.raises(ValueError,match='launch time'):check_launches(records,2,4)
+
+
 def test_disjoint_trace_windows_when_input_present():
     from src.real import traces,window,natural_seeds,trace_data
     from src.fabric import ROOT

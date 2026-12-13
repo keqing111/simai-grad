@@ -1,6 +1,8 @@
 """Scale, payload fidelity, stress tests, and a controller-cost sensitivity analysis."""
 from __future__ import annotations
+import numpy as np
 import pandas as pd
+from .evaluate import resampling
 from .review import table,percent,grid,improvement
 from .findings import study,gain,compare,ci,A,B,CA,CB
 from .graphics import curves
@@ -18,6 +20,50 @@ def series(df,pair,metric='mean_us'):
 def summary(d,pair):
     r=compare(d,pair)
     return [percent(r['gain_pct']),ci(r),percent(gain(d,pair,'p95_us')),f"{r['wins']}/{r['pairs']}"]
+
+
+def extra_time(frame):
+    """A constant extra critical-path delay would cancel the network saving at this value."""
+    ref,new=B
+    pairs=compare(frame,B)['pairs']
+    cols=['mean_us','schedule_mean_ns','schedule_p50_ns']
+    d=frame[frame.policy.isin(B)]
+    values=d[cols].to_numpy(float)
+    if pairs<2 or not np.isfinite(values).all() or values.min()<0:
+        raise ValueError('missing paired observations or decision timings')
+    a,b=[d[d.policy==k].set_index('seed')[cols].sort_index() for k in (ref,new)]
+    delta=(a.mean_us-b.mean_us).to_numpy()
+    low,high=np.quantile(delta[resampling(pairs)].mean(axis=1),[.025,.975])
+    return dict(saving=delta.mean(),low=low,high=high,
+                extra_mean=(b.schedule_mean_ns-a.schedule_mean_ns).mean()/1000,
+                extra_p50=(b.schedule_p50_ns-a.schedule_p50_ns).mean()/1000)
+
+
+def extra_time_page(book):
+    def fmt(v):return f'{round(v,2) or 0:,.2f}'.replace('-','−')
+    rows=[]
+    for tag in ('load','shape'):
+        for d in cases(study(tag)):
+            x=d.iloc[0]
+            kind={'uniform':'均匀','hot':'热点','burst':f'每批 {int(x.burst)}'}[x['shape']]
+            r=extra_time(d)
+            rows.append([kind,f'{x.load:.2f}',fmt(r['saving']),fmt(r['low'])+' 至 '+fmt(r['high']),
+                         fmt(r['extra_mean']),fmt(r['extra_p50'])])
+    book.page('部署边界　/　事后分析','联合选择能容纳多少额外等待',f"""
+两阶段和联合选择都能用四个候选接收端。先对每个种子，用两阶段的平均 FCT 减去联合选择的平均 FCT，再对八个种子求平均。如果只给联合方法的每个请求增加一段固定等待，且不改变发包、反馈与后续竞争，那么**网络节省**正好是能抵消这段等待的预算。负数说明未加等待时就更慢。
+
+### 网络时间与本机决策计时，单位 μs
+
+{grid(['流量','负载','网络节省','95% 配对区间','均值增量','P50 增量'],rows)}
+
+区间按种子配对重采样。相同类型的各档共用种子，突发组的批量按请求数计。不同档位的窗口都含 1,024 个请求，字节和间隔同除 128。不能由这些离散点推出通用的负载切换阈值。
+
+### 为什么不能直接扣掉最后两列
+
+最后两列是本机单次决策的耗时增量，用联合减去两阶段。先在各次运行内取均值或中位数，再对种子求平均。并发仿真时本机抢占会拉高均值，差值也可能为负。这些测量未进入网络事件队列，不能当作线上延迟。
+
+如果处理发生在发包前，串行排队和状态过期会改变后续的选路与争用。下一页在 SimAI 中直接改变这些时延，用另一批种子检验影响。[均匀负载](../results/load.csv) · [热点与突发](../results/shape.csv)
+""",'dense')
 
 
 def size_page(book,scale=None,wide=None):
@@ -182,9 +228,9 @@ def timing_page(book):
     book.page('部署边界　/　控制器开销','把控制等待计入 FCT 后还有多少收益',f"""
 理想组的计算测时不影响网络事件。此处显式设置单控制器串行处理时间、决策完成到网卡发放的等待、以及完成通知回到控制器的延迟。控制器从接纳时就登记新流。下表的设置依次为 **发放 / 反馈 / 串行处理**，单位 μs。
 
-{grid(['三项设置','联合等待 μs','A 同成本','A 对零成本','B 同成本','B 对零成本'],rows)}
+{grid(['三项设置','发放前耗时 μs','A 同成本','A 对零成本','B 同成本','B 对零成本'],rows)}
 
-A 与链路计数比，B 与两阶段比。“同成本”对两种方法施加相同控制条件。“对零成本”只给新方案加入成本，对照沿用第一行。每一列都比较相同输入的平均 FCT。等待列含串行排队和发放，反馈只影响后续选择。
+A 与链路计数比，B 与两阶段比。“同成本”对两种方法施加相同控制条件。“对零成本”只给新方案加入成本，对照沿用第一行。降幅都比较相同输入的平均 FCT。第二列为联合策略进入队列到发包的平均时间，包含排队、串行服务和发放等待。接纳时即登记资源，反馈滞后只延迟释放。
 
 ### 实现成本与可用预算
 
