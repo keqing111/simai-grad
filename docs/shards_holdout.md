@@ -28,3 +28,18 @@ python3 -m src.shards_holdout --plans
 ~~~
 
 以[八分片生成器](../src/shards.py)核对各分片的语义、轮次净荷和伙伴，逐条比对 QP 完成时间与出口。每次总净荷应为 2 × 1,023 × 4 MiB，跨叶净荷应为 2 × 127 × 4 MiB。对同一全降速布局，统一择序和三种换位要求总净荷及 QP 数均相同。若签名重复，完成时间和日志摘要也须一致。本组未测量伙伴同步和故障状态更新。
+
+## 完成后的核对与逐轮分析
+
+[仿真前固定的版本](https://github.com/keqing111/simai-grad/blob/d1393effaa9232f76f08582c3a09948768319da7/docs/shards_holdout.md)保留原六项比较。[84 条运行记录](../results/diversity/shards_holdout.csv)包含 84 个独立输入签名，来自 12 个布局种子。逐条核对了 3,810,432 条 QP 和 3,294,336 次跨机架传输的出口。[明确指定的六项比较](../results/diversity/shards_holdout_effects.csv)及[结果解释](conclusions.md)单列。
+
+观察到部分结果后，追加了[按轮分解](../results/diversity/shards_holdout_rounds.csv)。只取全部降速时的统一择序、步长 1、同类随机八选一和等距换位，12 个布局共 48 次运行。第 i 行轮次合并索引 i 的折半与索引 19 − i 的反向收集，每次共 10 对。前 3 对在架内，其余 7 对在机架间。逐次将各轮实测时间相加，与原表对齐到纳秒。
+
+每轮的 `mixed` 是两个机架降速方向不同的有向发送总数，`max_mixed` 是单个源机架承担的最大数量。`peak_sixths` 表示按单分片消息量的六分之一计量的最忙上联负荷。两端慢方向相同时有三条可用路径，每条承担 2 份，方向不同时有两条路径，每条承担 3 份。逐端口累加后可独立复算规划器估值。架内轮的三项指标均记为零。
+
+~~~bash
+python3 -m src.shards_rounds
+python3 -m src.shards_rounds --raw
+~~~
+
+第一条核对汇总记录及每轮峰值。第二条需要已有仿真日志，从原始 QP 重新计算时间与出口并对照逐轮表。需要在独立复验目录生成逐轮表时可向第二条命令添加 `--write`。

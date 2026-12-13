@@ -116,5 +116,8 @@ if __name__=='__main__':
         portfolio()
         swaps()
         shards()
+        from src import shards_rounds
+        runs, effects, stages = shards_rounds.load()
+        print(len(runs),'holdout records,',len(effects),'comparisons and',len(stages),'round pairs verified')
         from src.pair_audit import checked
         checked()

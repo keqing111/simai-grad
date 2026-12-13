@@ -37,3 +37,30 @@ def test_pairs_are_independent_and_matched():
     assert (fx.n==12).all() and (fx[fx.target=='auto'].wins==12).all()
     with pytest.raises(ValueError, match='unpaired'):
         contrasts(d.iloc[1:])
+
+
+def test_pressure_counts_directions_and_shares_a_sixth_exactly():
+    from dataclasses import replace
+    from src.shards_rounds import peaks
+    f=replace(net_for(4,4,4,123),slow_links=((0,0),(1,0),(2,1),(3,1)))
+    assert list(peaks(f,[list(range(4))]*4))==[(0,0,8),(16,4,12)]
+    with pytest.raises(ValueError):
+        list(peaks(net_for(4,4,2,123),[list(range(4))]*4))
+
+
+def test_round_accounting_rejects_traffic_and_clock_changes():
+    from src.shards_rounds import geometry, verify, SIZE
+    from src.shards import RULE
+    f=net_for(128,8,128,9101)
+    cost=min(choose(f,9101,'auto')[1])
+    d=pd.DataFrame([dict(mapping='auto', seed=9101, span_us=100., qps=50000, cost=cost, rule=RULE)])
+    _,_,pressure=geometry(next(d.itertuples()))
+    rows=pd.DataFrame([dict(seed=9101,mapping='auto',step=i,qps=5000,
+                 bytes_per_sender=SIZE>>(i+1), mixed=m, max_mixed=n, peak_sixths=p,
+                 reduce_ns=4000, gather_ns=6000) for i,(m,n,p) in enumerate(pressure)])
+    verify(d,rows)
+    for field in ['gather_ns','qps','max_mixed','peak_sixths']:
+        with pytest.raises(ValueError):
+            verify(d,rows.assign(**{field:rows[field]+1}))
+    with pytest.raises(ValueError):
+        verify(d,rows.iloc[:-1])

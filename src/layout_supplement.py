@@ -177,6 +177,70 @@ def width(book,d):
 """,'small')
 
 
+def peak_chart(means):
+    """Seven columns share an absolute 0–8 scale. Saved time uses a separate row."""
+    g=Svg(318,'每轮单个机架最多遇到几次异向交换，以及等距换位相对步长 1 的时间节省')
+    g.label(10,33,'单分片 KiB',MUTED,21)
+    g.label(10,274,'节省时间 µs',INK,21,bold=True)
+    for i,(method,label,color) in enumerate([('best','统一择序',NAVY),('unit','步长 1',ORANGE),
+                                            ('auto','等距换位',TEAL)]):
+        g.label(10,81+63*i,label,color,23,bold=True)
+    for bit in range(7):
+        x=157+bit*120
+        t=means.loc[3+bit]
+        g.label(x+55,33,str(256>>bit),MUTED,22,'middle')
+        for i,(key,color) in enumerate([('best',NAVY),('unit',ORANGE),('auto',TEAL)]):
+            n=t['max_mixed',key]
+            if not 0<=n<=8:raise ValueError('invalid peak')
+            y=80+63*i
+            g.label(x+55,y,f'{n:.2f}',color,22,'middle',True)
+            g.box(x+5,y+10,100,9,'#e8eef1',3)
+            if n:g.box(x+5,y+10,100*n/8,9,color,3)
+        us=t['span_us','unit']-t['span_us','auto']
+        g.label(x+55,274,f'{us:+.2f}'.replace('-','−'),TEAL if us>=0 else ORANGE,22,'middle',True)
+    g.label(10,310,'条形长度代表单架异向分片数，满格为 8。末行取步长 1 耗时减去等距换位耗时。',MUTED,19)
+    return g.end()
+
+
+def holdout(book,data):
+    from .shards_rounds import mean_rows
+    from .shards_audit import SIGNATURE
+    d,effects,stages=data
+    labels={'kitor':'近邻','plain':'原序','best':'统一择序','unit':'步长 1','eight':'随机八选一','auto':'等距换位'}
+    rows=[]
+    for r in effects.to_dict('records'):
+        rows.append([r['count'],labels[r['target']]+' 对 '+labels[r['base']],f"{r['base_us']:.2f}",
+                     f"{r['target_us']:.2f}",show(r),f"{r['wins']}/{r['ties']}/{r['losses']}"])
+    means=mean_rows(stages)
+    chart=book.figure('holdout',peak_chart(means),
+        '全部降速。先对每轮每个布局取单机架异向交换数的最大值，再对布局求平均。末行合并折半与对应的反向收集轮。')
+    saving=means.span_us.unit-means.span_us.auto
+    unit=effects.query("base=='unit' and target=='auto'").iloc[0]
+    vs_plain=effects.query("base=='plain' and target=='auto'").iloc[0]
+    vs_near=effects.query("base=='kitor' and target=='best'").iloc[0]
+    if not abs(saving.sum()-(unit.base_us-unit.target_us))<1e-8:
+        raise ValueError('unsummed stage difference')
+    finding=('区间包含零，无法区分两种偏移规则' if unit.lo<=0<=unit.hi else
+             '本组等距换位耗时更短' if unit.lo>0 else '本组步长 1 耗时更短')
+    book.page('独立复验   /   1,024 端点','在 128 个机架上比较两种换位规则',f"""
+在首批四个布局之后，[固定六项比较](../docs/shards_holdout.md)，另取 9101–9112 共 12 个布局。每架八个端点，每端点 4 MiB，受影响机架各有一条上联降至 25 Gbit/s。各组均按快路径等分并执行全局轮同步。
+
+{grid(['慢叶','目标对基线','基线 µs','目标 µs','降幅 [95% 区间]','胜/平/负'],rows)}
+
+降幅逐布局配对计算，区间由布局重采样得到。随机八选一也只在同一降速方向内换位。相对步长 1，{finding}。四分片与八分片实验还改变了机架数量和布局，无法将差异只归因于分片数。
+
+**传输条数也有代价。** 半数降速时，统一择序比近邻少发 {vs_near.qp_gain:.2f}% 的 QP。全部降速时，等距换位比原序多发 {-vs_plain.qp_gain:.2f}%。这些是模拟传输次数，不代表网卡常驻的 QP 数。
+
+### 从每一轮看，时间差出在哪里
+
+{chart}
+
+同类换位保持各轮异向交换总数和 QP 数。事后按轮分解，等距换位相对步长 1 在七对跨架轮合计节省 {saving.loc[3:].sum():.2f} µs，在三对架内轮节省 {saving.loc[:2].sum():.2f} µs。128 和 64 KiB 两档合计节省 {saving.loc[4:5].sum():.2f} µs。单架异向交换数反映负荷的集中程度，端口分布、排队与反馈也会改变耗时。
+
+[84 次运行](../results/diversity/shards_holdout.csv)包含 {len(d.drop_duplicates(SIGNATURE))} 个不同输入，核对了 {d.qps.sum():,} 条 QP。[配对降幅](../results/diversity/shards_holdout_effects.csv) · [逐轮分解](../results/diversity/shards_holdout_rounds.csv)
+""",'dense')
+
+
 def advice(book,d,limits,wide):
     rows=[]
     for g,desc in [(limits[(limits['count']==32)&(limits.payload==s)&(limits.rate==r)&
@@ -197,8 +261,8 @@ def advice(book,d,limits,wide):
     book.page('结论   /   使用条件与证据边界','能够支持哪些策略判断',f"""
 ## 在研究范围内优先考虑哪一项
 
-- **半数机架降速时先改通信伙伴。** 快路径均分下，128 端点的独立组比近邻适配节省 14.91%。最差配对有容量上界，按编号奇偶性放置可达到该上界。512 端点四组复验相对近邻缩短 14.51%。1,024 端点下相同对照的变化为 {show(a)}。
-- **全部机架降速时再看换位。** 每叶 4 个端点，128、256、512 端点时换位相对共享排列分别缩短 5.48%、7.69%、7.15%。每叶 8 个端点时，256 端点下降 9.01%，1,024 端点的配对降幅为 {show(b)}。这些比较均为 4 MiB 输入及 25 Gbit/s 降速链路。
+- **半数机架降速时先改通信伙伴。** 快路径均分下，128 端点的独立组比近邻适配节省 14.91%。最差配对有容量上界，按编号奇偶性放置可达到该上界。512 端点四组复验相对近邻缩短 14.51%。1,024 端点的 12 个新布局上，相同对照的降幅为 {show(a)}。
+- **全部机架降速时再看换位。** 每叶 4 个端点，128、256、512 端点时换位相对共享排列分别缩短 5.48%、7.69%、7.15%。每叶 8 个端点时，256 端点下降 9.01%，1,024 端点的 12 个新布局上降幅为 {show(b)}。这些比较均为 4 MiB 输入及 25 Gbit/s 降速链路。
 - **稀疏退化时保留原序候选。** 同向分组可能主动制造冲突。没有慢链路时，组合方案生成原序计划。仅 4 个慢叶时，它和统一随机择优未拉开差距。24 个慢叶时，额外换位出现小幅退化。
 
 ## 不能把换位收益当作停用所有慢链路的依据

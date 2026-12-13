@@ -11,7 +11,7 @@ from .portfolios import OUT,BASE,cases,topology
 from .layout_audit import verify,contrast,signature,choices
 from .study import write_csv,sha
 from .diagnostics import read
-from . import layout_supplement as supp,rail_report,pair_chapter
+from . import layout_supplement as supp,rail_report,pair_chapter,shards_rounds
 
 FAST='fast_dense'
 NAMES={'plain':'原序','kitor':'近邻重排','group':'同向分组','best':'统一择序',
@@ -75,7 +75,7 @@ def front(book,d):
 
 两行均在健康路径间等分消息。前一行检验第一项能否消除大分片冲突，后一行检验第二项的增量。**两项改善发生在不同条件，不能相加。**
 
-*依据 {a['n']} 个配对布局种子。表中为带全局轮屏障的通信阶段时长。第 16、17 页另测只等待交换双方就绪的情况。仿真不含 GPU 计算、真实 NCCL 内核、故障探测和实际重配置延迟。*
+*依据 {a['n']} 个配对布局种子。表中为带全局轮屏障的通信阶段时长。第 15 页补充 1,024 端点的独立布局。第 17、18 页另测只等待交换双方就绪的情况。仿真不含 GPU 计算、真实 NCCL 内核、故障探测和实际重配置延迟。*
 """,'cover')
 
 
@@ -385,7 +385,7 @@ def archive(book,d):
     book.page('复现与复核   /   从输入到结论','哪些数据能独立核对',f"""
 {tab}
 
-组内输入按布局、种子、通信计划、控制参数和二进制版本区分。QP 数与净荷按所有执行记录累计。相同输入可能在不同对照中重复，不能把各组行数相加当作独立样本量。另列[200 条补充记录](../results/diversity/shards_receipts.csv)、[64 次换位消融](../docs/layout_swap.md)、[283 次同步复验](../docs/pair_protocol.md)和作者实验。
+组内输入按布局、种子、通信计划、控制参数和二进制版本区分。QP 数与净荷按执行记录累计。重复输入不能增加独立样本量。另列[200 条补充记录](../results/diversity/shards_receipts.csv)、[64 次换位消融](../docs/layout_swap.md)、[84 次独立复验](../docs/shards_holdout.md)、[283 次同步复验](../docs/pair_protocol.md)和作者实验。
 
 ## 三个层次的核对
 
@@ -440,10 +440,12 @@ def generate(preview=False):
         supp.alternate(b)
         extensions(b,x,y)
         supp.width(b,e)
+        holdout=shards_rounds.load()
+        supp.holdout(b,holdout)
         supp.planner_page(b)
         pair_chapter.pages(b)
         rail_report.pages(b)
-        supp.advice(b,d,y,e)
+        supp.advice(b,d,y,holdout[0])
         archive(b,d)
     return b
 
