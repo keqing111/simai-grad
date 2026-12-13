@@ -32,7 +32,7 @@ def choose(fab,seed,mode):
     bins=defaultdict(list)
     for i,x in enumerate(base):
         bins[slow.get(x)].append(i)
-    if mode in ('one','eight','auto'):
+    if mode in ('one','eight','auto','unit'):
         rng=random.Random(seed+54401)
         for attempt in range(8 if mode=='eight' else 1):
             candidate=[base]
@@ -40,8 +40,8 @@ def choose(fab,seed,mode):
                 lane=base.copy()
                 for positions in bins.values():
                     source=positions.copy()
-                    if mode=='auto':
-                        offset=j*len(source)//width
+                    if mode in ('auto','unit'):
+                        offset=j*len(source)//width if mode=='auto' else j%len(source)
                         source=source[offset:]+source[:offset]
                     else:rng.shuffle(source)
                     for i,k in zip(positions,source):lane[i]=base[k]
