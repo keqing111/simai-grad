@@ -66,6 +66,15 @@ def test_flow_level_audit_and_tampering(tmp_path):
     a=run_one(tmp_path,spec,71,'joint+social')
     n=check_run(tmp_path,a,paths=True)
     assert n['requests']==24 and n['network_bytes']==a['bytes']
+    for key in ('link_load','moved','active_sources','active_decoders','mean_control_ns',
+                'mean_total_us','p95_total_us','schedule_p50_ns','schedule_p95_ns','schedule_mean_ns'):
+        with pytest.raises(ValueError,match=key):
+            check_run(tmp_path,{**a,key:a[key]+1},paths=True)
+    timer=tmp_path/'schedule_ns.txt'
+    original=timer.read_bytes()
+    timer.write_bytes(original+b'1\n')
+    with pytest.raises(ValueError,match='schedule_ns.txt'):check_run(tmp_path,a,paths=True)
+    timer.write_bytes(original)
     p=tmp_path/'pfc.txt'
     with p.open('a') as f:f.write('1 2 3 4\n')
     with pytest.raises(ValueError):check_run(tmp_path,a,paths=True)

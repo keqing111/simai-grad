@@ -23,6 +23,8 @@ def test_full_pipeline_has_every_group_and_all_prerequisites():
     assert modules.index('src.fidelity')>max(i for i,c in enumerate(steps) if c[1]=='src.evaluate')
     assert modules.index('src.cases')<modules.index('src.evidence')
     assert modules.index('src.closure')>modules.index('src.evidence')
+    assert modules[-3:]==['src.closure','src.explorer','src.report']
+    assert steps[-1]==['-m','src.report']  # Default replay only needs the Markdown dependencies.
     for s in steps:
         if s[1]=='src.design' and 'scale2k' in s:assert int(s[s.index('--workers')+1])<=2
 

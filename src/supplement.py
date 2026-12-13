@@ -77,7 +77,7 @@ def probe_page(book,df=None):
 
 共 {int(df.observations.sum()):,} 个“到达时刻与旧流”的观察，其中 {int(df.shared.sum()):,} 个涉及共享资源，{int(df.multiple.sum()):,} 个共享多段。长流会被重复观测，不能用它们的数量计算独立置信区间。
 
-> 精度提高并不保证候选排序改善。后续用允许实际调度器读取即时确认进度的独立入口做一次信息对照。[进度观测数据](../results/probe.csv)
+> 估计更准未必改善候选排序。[确认反馈对照](../docs/neighbors.md)通过独立入口让调度器读取即时确认进度，检验额外信息对选择结果的影响。[进度观测数据](../results/probe.csv)
 """,'small')
 
 

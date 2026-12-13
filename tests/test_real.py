@@ -42,6 +42,8 @@ def test_netkv_cpp_corresponds_to_formula_and_raw_records(tmp_path):
     assert a['min_bytes']<=a['bytes']<=a['uncached_bytes']
     assert a['mean_total_us']>a['mean_us']
     assert check_run(tmp_path/'a',a,True)['requests']==96
+    with pytest.raises(ValueError,match='mean_total_us'):
+        check_run(tmp_path/'a',dict(a,mean_total_us=a['mean_us']),True)
 
 
 def test_public_slice_bounds_and_natural_load():

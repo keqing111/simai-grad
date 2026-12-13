@@ -69,6 +69,7 @@ def stages(profile,workers):
     yield ['-m','src.evidence','--make-manifest','--raw-repeat']
     yield ['-m','src.closure','--raw']
     yield ['-m','src.explorer']
+    yield ['-m','src.report']
 
 
 def isolated(profile,root=ROOT):

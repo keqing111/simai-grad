@@ -66,6 +66,8 @@ def test_screening_reflects_all_primary_sources(tmp_path):
     text=b.compose()[0]
     assert '37 篇' in text and '短流' in text
     assert '建议把贡献' not in text
+    assert '主组与缩放组' not in text
+    assert '配对缩放组' in text and '关闭逐包出口观察器' in text
 
 def test_ark_comparison_distinguishes_negative_gaps_and_figure_peak(tmp_path):
     from src.document import Book

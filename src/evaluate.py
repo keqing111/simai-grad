@@ -63,6 +63,30 @@ def contrast(frame,baseline,new,metric='mean_us',allow_heterogeneous=False):
                 ci975_low=float(interval[2]),ci975_high=float(interval[3]))
 
 
+def check_decisions(path,row,flows,first_choices):
+    """Cross-check reported costs against the local run, including pre-send waits."""
+    schedule=np.loadtxt(path/'schedule_ns.txt',ndmin=1)
+    if schedule.shape!=(len(flows),) or not np.isfinite(schedule).all() or (schedule<0).any():
+        raise ValueError(f'invalid schedule_ns.txt in {path}')
+    delay=[r['finish_ns']-r['ready_ns']+r['penalty_ns'] for r in flows]
+    span=flows[-1]['ready_ns']-flows[0]['ready_ns']
+    capacity=row['hosts']//(2*row['per_leaf'])*row['spines']*row['trunk']
+    # Offered load uses the first advertised candidate, before the scheduler
+    # can select a different prefix length and change the bytes on the wire.
+    offered=8*sum(size for _,size in first_choices)/span/capacity if span else 0.
+    checks=dict(link_load=offered,
+                moved=sum(r['dst']!=first for r,(first,_) in zip(flows,first_choices)),
+                active_sources=len({r['src'] for r in flows}),
+                active_decoders=len({r['dst'] for r in flows}),
+                mean_control_ns=sum(r['launch_ns']-r['ready_ns'] for r in flows)/len(flows),
+                mean_total_us=sum(delay)/len(delay)/1000,p95_total_us=np.quantile(delay,.95)/1000,
+                schedule_p50_ns=np.quantile(schedule,.50),schedule_p95_ns=np.quantile(schedule,.95),
+                schedule_mean_ns=schedule.mean())
+    for key,value in checks.items():
+        if key not in row or not math.isclose(row[key],value,rel_tol=1e-12,abs_tol=1e-14):
+            raise ValueError(f'inconsistent {key} for {path}')
+
+
 def check_run(path,row,paths=False):
     p=Path(path)
     obj=json.loads((p/'manifest.json').read_text())
@@ -82,8 +106,10 @@ def check_run(path,row,paths=False):
     with (p/'traffic.txt').open() as f:
         traffic=f.readlines()
     if len(rows)!=len(traffic):raise ValueError('missing flows')
+    choices=[] if 'mean_total_us' in row or 'schedule_mean_ns' in row else None
     for i,(r,line) in enumerate(zip(rows,traffic)):
         t,src,dst,b,_,job,step,_,*opt=map(int,line.split())
+        if choices is not None:choices.append((dst,b))
         offers=list(zip(opt[::3],opt[1::3],opt[2::3])) or [(dst,b,0)]
         if '+' not in row['policy']:offers=offers[:1]
         if (r['id'],r['src'],r['job'],r['step'])!=(i,src,job,step) or (
@@ -96,6 +122,7 @@ def check_run(path,row,paths=False):
             if paths and (r['path']!=r['observed'] or r['packets']<(r['bytes']+mtu-1)//mtu):
                 raise ValueError('incorrect forwarding')
     verify_fct(p,rows)
+    if choices is not None:check_decisions(p,row,rows,choices)
     m=metrics(rows)
     with (p/'pfc.txt').open() as f:m['pfc_pause']=sum(int(s.split()[-1])==1 for s in f)
     for k,v in m.items():

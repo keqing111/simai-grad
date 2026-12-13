@@ -54,7 +54,10 @@ def sample(seed):
             work=Path(td)/policy
             result=dict(run_one(work,g.specs[0],seed,policy,audit=g.audit),case=0)
             receipts.match(original,receipts.receipt(work))
-            audit=check_run(work,row,paths=g.audit)
+            # The new host timings belong to this replay. Packet-derived
+            # metrics, including simulated control delays, must still match.
+            local_times={k:v for k,v in result.items() if k.startswith('schedule_')}
+            audit=check_run(work,{**row,**local_times},paths=g.audit)
             if audit['observed']!=row['n']:raise ValueError(f'{trial} path verification')
             for key in ('seed','policy','n','bytes','input_sha','mean_us','p95_us','p99_us'):
                 if result[key]!=row[key] and not (key.endswith('_us') and
@@ -78,6 +81,19 @@ def check(raw=False):
     n=sum(receipts.verify(t,raw=raw) for t in evidence.expected())
     evidence.duplicate_comparison(raw=raw)
     evidence.statistics(raw=raw)
+    if raw:
+        from .evaluate import groups,audit_group
+        from .extras import verify_probe
+        by_tag=index.set_index('group',verify_integrity=True)
+        for tag in [*groups,'probe']:
+            if tag=='probe':
+                info=verify_probe(pd.read_csv(evidence.BASE/'probe.csv'),receipts.ROOT_RUN/'probe')
+            else:
+                info=audit_group(tag)
+                info.pop('group')
+            for key,value in info.items():
+                if by_tag.loc[tag,key]!=value:raise ValueError(f'{tag} raw audit mismatch for {key}')
+        print('Recomputed flow, schedule and delay metrics from local KV logs')
     print('Verified',n,'receipt sets and',csv_count,'CSV files')
     print(index[['trials','requests','network_bytes','observed']].sum().to_string())
 
