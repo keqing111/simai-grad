@@ -2,9 +2,21 @@
 
 **本项目旨在完成可复现的硕士毕业设计研究闭环。** 从论文机制出发，构造可审计的工作负载，在 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 中做包级仿真，组合算法、拆解收益，再用新布局、负载、规模和强对照验证。结论限于通信阶段。
 
-## [最新进展 · 四个候选方向的追加验证](docs/next_round.md)
+## [三条论文方向 · 理论、实验与可编辑章节稿](docs/manuscripts.md)
 
-本轮增加 **2,530 条 SimAI 仿真记录**。现阶段建议优先考虑[分离推理 KV 调度](docs/thesis_kv.md)作为毕业设计主线。新方向优先看[固定专家副本下的 MoE 分流](docs/moe_fixed.md)和[同步成本](docs/moe_counts.md)，稳定热点组改善 7.31%，额外付费时可能超出均匀流量的预算。原第二选择作业放置在普通负载下未通过复验。执行 `python3 -m tools.check_followup` 可用提交的摘要复核四组试验。
+**优先推荐 KV 调度。** 如果更偏向集合通信，AllReduce 可独立成文，适用条件是一次调用期间已知且固定的异构上联。MoE 的主要成果是固定副本条件下的任务峰值约束和同步信息压缩。三份中文 Word 稿分别给出了问题、算法、推导、图表和反例。
+
+| 可编辑稿 | 本轮主要证据 | 写作时需保留的限制 |
+|---|---|---|
+| [KV 传输调度](reports/manuscripts/kv.docx) | [256 端点、动态缓存](docs/ready_kv.md)下，联合选端选路并计入对已有传输的影响，对话和工具请求平均用时分别降低 7.71% 和 4.05% | 传输量缩放到 1/512，主组未计控制耗时。[串行排队与并行控制](docs/ready_kv_parallel.md)可改变算法排序 |
+| [递归 AllReduce](reports/manuscripts/ar.docx) | [128 端点新布局](docs/ready_ar.md)下，16/32 架降速时择序缩短 17.01%，32/32 架降速时分片换位另有 6.36% 的独立收益 | 两组收益不能相加，24/32 架降速时换位反而慢 1.41% |
+| [MoE 固定副本分流](reports/manuscripts/moe.docx) | [部分计数](docs/ready_moe.md)使单条控制消息净荷下降 43.75%，并给出任务峰值界和最优性证书 | [Qwen3 公开路由衍生负载](docs/expert_trace.md)原编号布局下整轮通信快 2.45%，未达到预设的 3% |
+
+执行 `python3 -m tools.check_manuscripts` 可离线核对本轮 **1,663 条网络记录**和章节稿结构，记录含标定和控制对照。阅读[论文与机制对照](docs/ready_related.md)、[理论与验证](docs/proofs.md)及[实验数据清单](evidence/SHA256SUMS)可定位各项结论的依据。
+
+## [前一轮 · 四个候选方向的追加验证](docs/next_round.md)
+
+该轮增加 **2,530 条 SimAI 仿真记录**。当时优先考虑[分离推理 KV 调度](docs/thesis_kv.md)作为毕业设计主线。[固定专家副本下的 MoE 分流](docs/moe_fixed.md)和[同步成本](docs/moe_counts.md)初验中，稳定热点组改善 7.31%，额外付费时可能超出均匀流量的预算。原第二选择作业放置在普通负载下未通过复验。执行 `python3 -m tools.check_followup` 可用提交的摘要复核四组试验。
 
 | 研究问题 | 新增证据 |
 |---|---|
@@ -13,7 +25,7 @@
 | D · 作业放置 | [普通混合负载、碎片化与常驻作业损害](docs/placement_next.md) |
 | E · MoE | [副本容量和计算峰值](docs/moe_next.md) · [同副本分流](docs/moe_fixed.md) · [AllGather 开销](docs/moe_counts.md) |
 
-## [上一轮 · 五个方向的实验结论与排序](docs/five.md)
+## [首轮筛选 · 五个方向的实验结论与排序](docs/five.md)
 
 上一轮形成了 **[KV 传输的选端与路径联合调度](docs/thesis_kv.md)** 和 **[环形作业的增量放置与路径分配](docs/thesis_place.md)** 两份论文大纲，列出关联贡献、逐章实验、强对照和失效条件。该轮包含 3,804 条策略记录，另有 288 次在线缓存独立重放和 36 次单路径仿真。使用 `python3 -m tools.check_five` 离线核对，见[背景和文献](docs/five_background.md)与[双机可选验证](docs/endpoints.md)。
 
