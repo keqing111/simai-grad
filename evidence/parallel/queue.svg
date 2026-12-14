@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="958" height="548" viewBox="0 0 958 548">
+<title>工具轨迹上的控制发起等待与发包后耗时</title>
+<rect width="958" height="548" fill="#fff"/>
+<g fill="#172e47" font-family="Noto Sans CJK SC,Microsoft YaHei,sans-serif" font-size="15">
+<text x="28.00" y="35" font-size="23" font-weight="bold">增加服务台能减轻排队，额外评分仍有代价</text>
+<rect x="28.00" y="52" width="19.00" height="14" fill="#ecac49"/>
+<text x="55.00" y="65" >服务及排队</text>
+<rect x="179.00" y="52" width="19.00" height="14" fill="#205477"/>
+<text x="206.00" y="65" >发包后至网络完成</text>
+<text x="424.00" y="65" fill="#4b6273">工具轨迹 · 每组 6 个配对窗口 · 平均时间（μs）</text>
+<rect x="207.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="207.00" y="92" text-anchor="middle" font-size="13">0</text>
+<rect x="302.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="302.00" y="92" text-anchor="middle" font-size="13">50</text>
+<rect x="397.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="397.00" y="92" text-anchor="middle" font-size="13">100</text>
+<rect x="492.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="492.00" y="92" text-anchor="middle" font-size="13">150</text>
+<rect x="587.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="587.00" y="92" text-anchor="middle" font-size="13">200</text>
+<rect x="682.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="682.00" y="92" text-anchor="middle" font-size="13">250</text>
+<rect x="777.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="777.00" y="92" text-anchor="middle" font-size="13">300</text>
+<rect x="872.00" y="100" width="1.00" height="370" fill="#d7e2ec"/>
+<text x="872.00" y="92" text-anchor="middle" font-size="13">350</text>
+<text x="27.00" y="156" font-weight="bold" font-size="17">1 台</text>
+<text x="98.00" y="130" >分步</text>
+<rect x="207.00" y="115" width="58.41" height="21" fill="#ecac49"/>
+<rect x="265.41" y="115" width="334.60" height="21" fill="#205477"/>
+<text x="607.01" y="131" font-weight="bold">206.85</text>
+<text x="98.00" y="164" >仅看自身</text>
+<rect x="207.00" y="149" width="88.68" height="21" fill="#ecac49"/>
+<rect x="295.68" y="149" width="325.15" height="21" fill="#205477"/>
+<text x="627.82" y="165" font-weight="bold">217.80</text>
+<text x="98.00" y="198" >完整</text>
+<rect x="207.00" y="183" width="298.56" height="21" fill="#ecac49"/>
+<rect x="505.56" y="183" width="314.68" height="21" fill="#205477"/>
+<text x="827.25" y="199" font-weight="bold">322.76</text>
+<rect x="25.00" y="224" width="894.00" height="1" fill="#d7e2ec"/>
+<text x="27.00" y="286" font-weight="bold" font-size="17">2 台</text>
+<text x="98.00" y="260" >分步</text>
+<rect x="207.00" y="245" width="30.58" height="21" fill="#ecac49"/>
+<rect x="237.58" y="245" width="336.82" height="21" fill="#205477"/>
+<text x="581.40" y="261" font-weight="bold">193.37</text>
+<text x="98.00" y="294" >仅看自身</text>
+<rect x="207.00" y="279" width="40.78" height="21" fill="#ecac49"/>
+<rect x="247.78" y="279" width="324.24" height="21" fill="#205477"/>
+<text x="579.02" y="295" font-weight="bold">192.11</text>
+<text x="98.00" y="328" >完整</text>
+<rect x="207.00" y="313" width="50.97" height="21" fill="#ecac49"/>
+<rect x="257.97" y="313" width="322.05" height="21" fill="#205477"/>
+<text x="587.02" y="329" font-weight="bold">196.33</text>
+<rect x="25.00" y="354" width="894.00" height="1" fill="#d7e2ec"/>
+<text x="27.00" y="416" font-weight="bold" font-size="17">8 台</text>
+<text x="98.00" y="390" >分步</text>
+<rect x="207.00" y="375" width="9.97" height="21" fill="#ecac49"/>
+<rect x="216.97" y="375" width="335.53" height="21" fill="#205477"/>
+<text x="559.50" y="391" font-weight="bold">181.84</text>
+<text x="98.00" y="424" >仅看自身</text>
+<rect x="207.00" y="409" width="13.30" height="21" fill="#ecac49"/>
+<rect x="220.30" y="409" width="325.87" height="21" fill="#205477"/>
+<text x="553.17" y="425" font-weight="bold">178.51</text>
+<text x="98.00" y="458" >完整</text>
+<rect x="207.00" y="443" width="16.62" height="21" fill="#ecac49"/>
+<rect x="223.62" y="443" width="322.77" height="21" fill="#205477"/>
+<text x="553.39" y="459" font-weight="bold">178.63</text>
+<text x="28.00" y="517" fill="#42586c">同组内服务台数相同。分步、仅看自身、完整算法的每请求固定服务时间依次为 3、4、5 μs。</text>
+</g>
+</svg>
