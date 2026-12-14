@@ -1,0 +1,5 @@
+iters,case,method,passes,side_ok,train_penalty,protected_n,wins_fit,vs_fit,vs_part_fit,vs_cap_static,vs_pin
+20,conversation,cap-fit,0,1,0.208145,4,4,7.666582,-2.439568,1.708526,-7.075632
+20,conversation,cap-clock,0,1,1.50708,4,4,8.968957,-0.994644,3.094941,-5.565315
+20,toolagent,cap-fit,0,1,0.228193,4,3,3.026316,8.997644,2.783964,3.47198
+20,toolagent,cap-clock,1,1,1.235611,4,4,6.003678,11.791669,5.768767,6.435658
