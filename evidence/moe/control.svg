@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 460" width="1040" height="460">
+<title>Probe vs CPU communication costs by load, including count synchronization</title>
+<rect width="1040" height="460" fill="#ffffff"/>
+<g font-family="DejaVu Sans,sans-serif" font-size="14" fill="#16354a">
+<text x="28" y="33" fill="#16354a" font-weight="bold" font-size="19">A    Change in total communication time</text>
+<text x="28" y="58" fill="#455d71" >Probe vs CPU. Positive values mean faster completion.</text>
+<text x="647" y="33" fill="#16354a" font-weight="bold" font-size="19">B    Control cost</text>
+<text x="647" y="58" fill="#455d71" >Mean AllGather time (µs)</text>
+<path d="M620.00 21 L620.00 406" stroke="#d6dfe6" stroke-width="1"/>
+<text x="28" y="88" fill="#1a5d94" font-weight="bold">128 endpoints</text>
+<text x="28" y="279" fill="#087861" font-weight="bold">256 endpoints</text>
+<path d="M170.00 101 L170.00 367" stroke="#d6dfe6" stroke-width="1"/>
+<text x="170.00" y="390" fill="#455d71" text-anchor="middle">-10%</text>
+<path d="M260.00 101 L260.00 367" stroke="#d6dfe6" stroke-width="1"/>
+<text x="260.00" y="390" fill="#455d71" text-anchor="middle">-5%</text>
+<path d="M350.00 101 L350.00 367" stroke="#455d71" stroke-width="1.5"/>
+<text x="350.00" y="390" fill="#455d71" text-anchor="middle">0%</text>
+<path d="M440.00 101 L440.00 367" stroke="#d6dfe6" stroke-width="1"/>
+<text x="440.00" y="390" fill="#455d71" text-anchor="middle">5%</text>
+<path d="M530.00 101 L530.00 367" stroke="#d6dfe6" stroke-width="1"/>
+<text x="530.00" y="390" fill="#455d71" text-anchor="middle">10%</text>
+<text x="28" y="119" fill="#16354a" >Stable</text>
+<path d="M322.08 114 L427.51 114" stroke="#1a5d94" stroke-width="2"/>
+<path d="M322.08 110 L322.08 118" stroke="#1a5d94" stroke-width="1.4"/>
+<path d="M427.51 110 L427.51 118" stroke="#1a5d94" stroke-width="1.4"/>
+<circle cx="377.69" cy="114" r="5" fill="#1a5d94"/>
+<text x="598" y="119" fill="#1a5d94" text-anchor="end">1.54%</text>
+<text x="28" y="150" fill="#16354a" >Transition</text>
+<path d="M245.09 145 L482.05 145" stroke="#1a5d94" stroke-width="2"/>
+<path d="M245.09 141 L245.09 149" stroke="#1a5d94" stroke-width="1.4"/>
+<path d="M482.05 141 L482.05 149" stroke="#1a5d94" stroke-width="1.4"/>
+<circle cx="378.94" cy="145" r="5" fill="#1a5d94"/>
+<text x="598" y="150" fill="#1a5d94" text-anchor="end">1.61%</text>
+<text x="28" y="181" fill="#16354a" >Uniform</text>
+<path d="M349.75 176 L349.76 176" stroke="#1a5d94" stroke-width="2"/>
+<path d="M349.75 172 L349.75 180" stroke="#1a5d94" stroke-width="1.4"/>
+<path d="M349.76 172 L349.76 180" stroke="#1a5d94" stroke-width="1.4"/>
+<circle cx="349.76" cy="176" r="5" fill="#1a5d94"/>
+<text x="598" y="181" fill="#1a5d94" text-anchor="end">-0.01%</text>
+<text x="28" y="212" fill="#16354a" >Partial shift</text>
+<path d="M349.81 207 L349.82 207" stroke="#1a5d94" stroke-width="2"/>
+<path d="M349.81 203 L349.81 211" stroke="#1a5d94" stroke-width="1.4"/>
+<path d="M349.82 203 L349.82 211" stroke="#1a5d94" stroke-width="1.4"/>
+<circle cx="349.81" cy="207" r="5" fill="#1a5d94"/>
+<text x="598" y="212" fill="#1a5d94" text-anchor="end">-0.01%</text>
+<text x="28" y="243" fill="#16354a" >Full shift</text>
+<path d="M349.81 238 L349.83 238" stroke="#1a5d94" stroke-width="2"/>
+<path d="M349.81 234 L349.81 242" stroke="#1a5d94" stroke-width="1.4"/>
+<path d="M349.83 234 L349.83 242" stroke="#1a5d94" stroke-width="1.4"/>
+<circle cx="349.82" cy="238" r="5" fill="#1a5d94"/>
+<text x="598" y="243" fill="#1a5d94" text-anchor="end">-0.01%</text>
+<text x="28" y="304" fill="#16354a" >Stable</text>
+<path d="M400.58 299 L464.68 299" stroke="#087861" stroke-width="2"/>
+<path d="M400.58 295 L400.58 303" stroke="#087861" stroke-width="1.4"/>
+<path d="M464.68 295 L464.68 303" stroke="#087861" stroke-width="1.4"/>
+<circle cx="432.43" cy="299" r="5" fill="#087861"/>
+<text x="598" y="304" fill="#087861" text-anchor="end">4.58%</text>
+<text x="28" y="335" fill="#16354a" >Transition</text>
+<path d="M394.21 330 L451.48 330" stroke="#087861" stroke-width="2"/>
+<path d="M394.21 326 L394.21 334" stroke="#087861" stroke-width="1.4"/>
+<path d="M451.48 326 L451.48 334" stroke="#087861" stroke-width="1.4"/>
+<circle cx="423.36" cy="330" r="5" fill="#087861"/>
+<text x="598" y="335" fill="#087861" text-anchor="end">4.08%</text>
+<text x="28" y="366" fill="#16354a" >Uniform</text>
+<path d="M348.68 361 L348.72 361" stroke="#087861" stroke-width="2"/>
+<path d="M348.68 357 L348.68 365" stroke="#087861" stroke-width="1.4"/>
+<path d="M348.72 357 L348.72 365" stroke="#087861" stroke-width="1.4"/>
+<circle cx="348.70" cy="361" r="5" fill="#087861"/>
+<text x="598" y="366" fill="#087861" text-anchor="end">-0.07%</text>
+<text x="647" y="88" fill="#1a5d94" font-weight="bold">128 endpoints</text>
+<text x="647" y="124" fill="#16354a" >Full</text>
+<rect x="742" y="111" width="89.85" height="16" fill="#aec3d2"/>
+<text x="1011" y="124" fill="#16354a" text-anchor="end">7.43</text>
+<text x="647" y="158" fill="#16354a" >Probe</text>
+<rect x="742" y="145" width="75.16" height="16" fill="#1a5d94"/>
+<text x="1011" y="158" fill="#16354a" text-anchor="end">6.21</text>
+<text x="647" y="192" fill="#16354a" >CPU / Thin</text>
+<rect x="742" y="179" width="72.22" height="16" fill="#aec3d2"/>
+<text x="1011" y="192" fill="#16354a" text-anchor="end">5.97</text>
+<text x="647" y="242" fill="#087861" font-weight="bold">256 endpoints</text>
+<text x="647" y="278" fill="#16354a" >Full</text>
+<rect x="742" y="265" width="205.08" height="16" fill="#aec3d2"/>
+<text x="1011" y="278" fill="#16354a" text-anchor="end">16.95</text>
+<text x="647" y="312" fill="#16354a" >Probe</text>
+<rect x="742" y="299" width="148.10" height="16" fill="#087861"/>
+<text x="1011" y="312" fill="#16354a" text-anchor="end">12.24</text>
+<text x="647" y="346" fill="#16354a" >CPU / Thin</text>
+<rect x="742" y="333" width="134.89" height="16" fill="#aec3d2"/>
+<text x="1011" y="346" fill="#16354a" text-anchor="end">11.15</text>
+<path d="M28.00 407 L1012.00 407" stroke="#d6dfe6" stroke-width="1"/>
+<text x="28" y="436" fill="#455d71" >8 paired seeds per row. Whiskers show 95% paired bootstrap intervals. Total includes counts, dispatch and return.</text>
+</g></svg>
