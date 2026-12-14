@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="665" viewBox="0 0 1120 665" role="img" aria-labelledby="title desc">
+<title id="title">隔离与共享的代价</title>
+<desc id="desc">双训练作业下各方案的训练时间相对独占增幅与 KV 的 P95 时延。</desc>
+<rect width="1120" height="665" fill="white"/>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" fill="#192d42">
+<text x="28.0" y="38.0" font-size="24" fill="#192d42" font-weight="700" text-anchor="start">只预留训练数据路径，仍可能拖慢训练</text>
+<text x="28.0" y="67.0" font-size="16" fill="#192d42" font-weight="400" text-anchor="start">留出实验 · 双训练作业 · 名义 KV 负载 55% · 每项 6 个配对种子</text>
+<text x="112.0" y="108.0" font-size="17" fill="#192d42" font-weight="700" text-anchor="start">策略</text>
+<text x="308.0" y="108.0" font-size="17" fill="#192d42" font-weight="700" text-anchor="start">最慢训练时间相对独占的变化</text>
+<text x="766.0" y="108.0" font-size="17" fill="#192d42" font-weight="700" text-anchor="start">KV P95（ms）</text>
+<path d="M325.00 141.00 L325.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="325.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">0%</text>
+<path d="M407.50 141.00 L407.50 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="407.5" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">20%</text>
+<path d="M490.00 141.00 L490.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="490.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">40%</text>
+<path d="M572.50 141.00 L572.50 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="572.5" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">60%</text>
+<path d="M655.00 141.00 L655.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="655.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">80%</text>
+<path d="M760.00 141.00 L760.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="760.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">0</text>
+<path d="M802.00 141.00 L802.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="802.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">1</text>
+<path d="M844.00 141.00 L844.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="844.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">2</text>
+<path d="M886.00 141.00 L886.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="886.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">3</text>
+<path d="M928.00 141.00 L928.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="928.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">4</text>
+<path d="M970.00 141.00 L970.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="970.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">5</text>
+<path d="M1012.00 141.00 L1012.00 598.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="1012.0" y="135.0" font-size="13" fill="#536882" font-weight="400" text-anchor="middle">6</text>
+<path d="M345.62 141.00 L345.62 598.00" stroke="#489675" stroke-width="1.8" fill="none"/>
+<text x="24.0" y="169.0" font-size="15" fill="#425c77" font-weight="600" text-anchor="start">严格预留</text>
+<text x="112.0" y="169.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">base-static</text>
+<path d="M573.87 164.00 L634.88 164.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="603.69" cy="164" r="5" fill="#b24628"/>
+<text x="725.0" y="169.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+67.56%</text>
+<path d="M760.00 164.00 L987.83 164.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="169.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.425</text>
+<text x="112.0" y="202.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">kv-static</text>
+<path d="M575.76 197.00 L638.36 197.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="607.05" cy="197" r="5" fill="#b24628"/>
+<text x="725.0" y="202.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+68.38%</text>
+<path d="M760.00 197.00 L986.39 197.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="202.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.390</text>
+<text x="112.0" y="235.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">train-static</text>
+<path d="M325.39 230.00 L325.48 230.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="325.43" cy="230" r="5" fill="#15715a"/>
+<text x="725.0" y="235.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">+0.10%</text>
+<path d="M760.00 230.00 L988.47 230.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="235.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.440</text>
+<text x="112.0" y="268.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">both-static</text>
+<path d="M325.00 263.00 L325.00 263.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="325.00" cy="263" r="5" fill="#15715a"/>
+<text x="725.0" y="268.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">+0.00%</text>
+<path d="M760.00 263.00 L985.60 263.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="268.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.371</text>
+<text x="112.0" y="301.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">prio-static</text>
+<path d="M324.39 296.00 L325.04 296.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="324.70" cy="296" r="5" fill="#15715a"/>
+<text x="725.0" y="301.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">-0.07%</text>
+<path d="M760.00 296.00 L987.51 296.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="301.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.417</text>
+<path d="M24.00 314.00 L1090.00 314.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="24.0" y="343.0" font-size="15" fill="#425c77" font-weight="600" text-anchor="start">借用间隔</text>
+<text x="112.0" y="343.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">base-fit</text>
+<path d="M567.61 338.00 L629.26 338.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="598.43" cy="338" r="5" fill="#b24628"/>
+<text x="725.0" y="343.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+66.29%</text>
+<path d="M760.00 338.00 L981.95 338.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="343.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.285</text>
+<text x="112.0" y="376.0" font-size="15" fill="#192d42" font-weight="600" text-anchor="start">both-fit</text>
+<path d="M325.00 371.00 L325.53 371.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="325.18" cy="371" r="5" fill="#15715a"/>
+<text x="725.0" y="376.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">+0.04%</text>
+<path d="M760.00 371.00 L982.55 371.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="376.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.299</text>
+<text x="112.0" y="409.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">prio-fit</text>
+<path d="M324.28 404.00 L325.08 404.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="324.70" cy="404" r="5" fill="#15715a"/>
+<text x="725.0" y="409.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">-0.07%</text>
+<path d="M760.00 404.00 L981.83 404.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="409.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.282</text>
+<text x="112.0" y="442.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">both-fit-rack</text>
+<path d="M325.00 437.00 L325.52 437.00" stroke="#15715a" stroke-width="3" fill="none"/>
+<circle cx="325.21" cy="437" r="5" fill="#15715a"/>
+<text x="725.0" y="442.0" font-size="14" fill="#15715a" font-weight="400" text-anchor="end">+0.05%</text>
+<path d="M760.00 437.00 L988.73 437.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="442.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">5.446</text>
+<text x="112.0" y="475.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">both-idle</text>
+<path d="M444.43 470.00 L467.36 470.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="455.52" cy="470" r="5" fill="#b24628"/>
+<text x="725.0" y="475.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+31.64%</text>
+<path d="M760.00 470.00 L864.78 470.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="475.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">2.495</text>
+<path d="M24.00 488.00 L1090.00 488.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="24.0" y="517.0" font-size="15" fill="#425c77" font-weight="600" text-anchor="start">自由共享</text>
+<text x="112.0" y="517.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">base-pin</text>
+<path d="M473.46 512.00 L499.98 512.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="486.62" cy="512" r="5" fill="#b24628"/>
+<text x="725.0" y="517.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+39.18%</text>
+<path d="M760.00 512.00 L843.46 512.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="517.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">1.987</text>
+<text x="112.0" y="550.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">both-pin</text>
+<path d="M466.91 545.00 L504.66 545.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="484.89" cy="545" r="5" fill="#b24628"/>
+<text x="725.0" y="550.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+38.76%</text>
+<path d="M760.00 545.00 L843.30 545.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="550.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">1.983</text>
+<text x="112.0" y="583.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">prio-pin</text>
+<path d="M461.43 578.00 L504.62 578.00" stroke="#b24628" stroke-width="3" fill="none"/>
+<circle cx="483.63" cy="578" r="5" fill="#b24628"/>
+<text x="725.0" y="583.0" font-size="14" fill="#b24628" font-weight="400" text-anchor="end">+38.45%</text>
+<path d="M760.00 578.00 L845.91 578.00" stroke="#4875a7" stroke-width="10" fill="none"/>
+<text x="1085.0" y="583.0" font-size="14" fill="#284f76" font-weight="400" text-anchor="end">2.046</text>
+<path d="M24.00 596.00 L1090.00 596.00" stroke="#dce6f0" stroke-width="1" fill="none"/>
+<text x="26.0" y="639.0" font-size="15" fill="#192d42" font-weight="400" text-anchor="start">左图横线为配对自助法 95% 区间，绿色竖线为 5% 研究阈值。两项指标均越小越好。</text>
+</g>
+</svg>
