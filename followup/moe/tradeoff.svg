@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 476" width="820" height="476">
+<title>Relative changes versus hot-cpu, mixed case, 8 paired layouts</title>
+<rect width="820" height="476" fill="white"/>
+<g font-family="sans-serif" fill="#133047" font-size="14">
+<text x="32" y="34" font-size="20" font-weight="bold">MoE dispatch · fixed budget of 8 replicas</text>
+<text x="32" y="60">Means of 8 seeds relative to hot-cpu. Lower peak load and faster dispatch are preferred.</text>
+<rect x="79" y="79" width="136.5" height="247" fill="#ddf5ee"/>
+<path d="M118.0 79 V417" stroke="#cedbe3"/>
+<text x="118.0" y="438" text-anchor="middle">0%</text>
+<path d="M215.5 79 V417" stroke="#cedbe3"/>
+<text x="215.5" y="438" text-anchor="middle">5%</text>
+<path d="M313.0 79 V417" stroke="#cedbe3"/>
+<text x="313.0" y="438" text-anchor="middle">10%</text>
+<path d="M410.5 79 V417" stroke="#cedbe3"/>
+<text x="410.5" y="438" text-anchor="middle">15%</text>
+<path d="M508.0 79 V417" stroke="#cedbe3"/>
+<text x="508.0" y="438" text-anchor="middle">20%</text>
+<path d="M605.5 79 V417" stroke="#cedbe3"/>
+<text x="605.5" y="438" text-anchor="middle">25%</text>
+<path d="M703.0 79 V417" stroke="#cedbe3"/>
+<text x="703.0" y="438" text-anchor="middle">30%</text>
+<path d="M79 365 H742" stroke="#cedbe3"/>
+<text x="69" y="370" text-anchor="end">0%</text>
+<path d="M79 300 H742" stroke="#cedbe3"/>
+<text x="69" y="305" text-anchor="end">5%</text>
+<path d="M79 235 H742" stroke="#cedbe3"/>
+<text x="69" y="240" text-anchor="end">10%</text>
+<path d="M79 170 H742" stroke="#cedbe3"/>
+<text x="69" y="175" text-anchor="end">15%</text>
+<path d="M79 105 H742" stroke="#cedbe3"/>
+<text x="69" y="110" text-anchor="end">20%</text>
+<text transform="translate(20,251) rotate(-90)" text-anchor="middle">Reduction in dispatch time</text>
+<text x="410" y="464" text-anchor="middle">Increase in peak tasks per physical endpoint</text>
+<path d="M215.5 79 V417 M79 326 H742" stroke="#16856a" stroke-width="1.6" stroke-dasharray="5 4"/>
+<text x="226" y="101" fill="#156754">5% peak cap</text>
+<text x="280" y="319" fill="#156754">3% improvement</text>
+<text x="146" y="171" fill="#156754" text-anchor="middle">Target region</text>
+<path d="M651.28 385.64 L716 399" stroke="#214c91"/>
+<circle cx="651.28" cy="385.64" r="4.5" fill="#214c91"><title>none (27.35%, -1.59%)</title></circle>
+<rect x="676" y="390" width="80" height="19" fill="#ffffff"/>
+<text x="716" y="404" text-anchor="middle" fill="#214c91" font-weight="bold">none</text>
+<path d="M472.03 349.18 L514 335" stroke="#214c91"/>
+<circle cx="472.03" cy="349.18" r="4.5" fill="#214c91"><title>hot-even (18.16%, 1.22%)</title></circle>
+<rect x="474" y="326" width="80" height="19" fill="#ffffff"/>
+<text x="514" y="340" text-anchor="middle" fill="#214c91" font-weight="bold">hot-even</text>
+<path d="M118.00 365.00 L157 380" stroke="#214c91"/>
+<circle cx="118.00" cy="365.00" r="4.5" fill="#214c91"><title>hot-cpu (0.00%, 0.00%)</title></circle>
+<rect x="117" y="371" width="80" height="19" fill="#ffffff"/>
+<text x="157" y="385" text-anchor="middle" fill="#214c91" font-weight="bold">hot-cpu</text>
+<path d="M118.00 327.55 L155 299" stroke="#214c91"/>
+<circle cx="118.00" cy="327.55" r="4.5" fill="#214c91"><title>hot-net (0.00%, 2.88%)</title></circle>
+<rect x="115" y="290" width="80" height="19" fill="#ffffff"/>
+<text x="155" y="304" text-anchor="middle" fill="#214c91" font-weight="bold">hot-net</text>
+<path d="M649.20 117.11 L540 100" stroke="#ad4612"/>
+<circle cx="649.20" cy="117.11" r="4.5" fill="#ad4612"><title>leaf-even (27.24%, 19.07%)</title></circle>
+<rect x="500" y="91" width="80" height="19" fill="#ffffff"/>
+<text x="540" y="105" text-anchor="middle" fill="#ad4612" font-weight="bold">leaf-even</text>
+<path d="M649.20 261.13 L554 228" stroke="#ad4612"/>
+<circle cx="649.20" cy="261.13" r="4.5" fill="#ad4612"><title>leaf-cpu (27.24%, 7.99%)</title></circle>
+<rect x="514" y="219" width="80" height="19" fill="#ffffff"/>
+<text x="554" y="233" text-anchor="middle" fill="#ad4612" font-weight="bold">leaf-cpu</text>
+<path d="M649.20 126.45 L713 153" stroke="#ad4612"/>
+<circle cx="649.20" cy="126.45" r="4.5" fill="#ad4612"><title>leaf-net (27.24%, 18.35%)</title></circle>
+<rect x="673" y="144" width="80" height="19" fill="#ffffff"/>
+<text x="713" y="158" text-anchor="middle" fill="#ad4612" font-weight="bold">leaf-net</text>
+</g></svg>

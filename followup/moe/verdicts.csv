@@ -1,0 +1,9 @@
+case,candidate,network,p95,compute,joint,separate_share,risk_against_none
+mixed,leaf-net,True,True,False,False,True,False
+partial,leaf-net,False,True,True,False,False,False
+shift,leaf-net,False,True,True,False,False,False
+spread,leaf-net,False,True,False,False,True,False
+uniform,leaf-net,False,True,True,False,False,True
+volume,leaf-net,True,True,False,False,True,False
+scale,leaf-net,True,True,False,False,True,False
+budget,guard-net,False,True,True,False,True,
