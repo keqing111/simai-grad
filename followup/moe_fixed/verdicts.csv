@@ -1,0 +1,6 @@
+case,enabled,pressure,covered,relief,bytes_ok,tasks_ok,relief_only_diff,fixed_main,gate_main,vs_faster_gain,gate_guard_pass
+mixed,8,8,8,8,8,8,0,1,1,0.0,1
+uniform,0,0,4,0,8,8,0,,,0.0,1
+partial,0,8,0,0,8,8,0,,,0.0,1
+shift,0,8,0,0,8,8,0,,,0.0,1
+volume,8,8,8,8,8,8,0,,,0.0,1
