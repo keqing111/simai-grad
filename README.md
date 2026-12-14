@@ -2,9 +2,20 @@
 
 **本项目旨在完成可复现的硕士毕业设计研究闭环。** 从论文机制出发，构造可审计的工作负载，在 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 中做包级仿真，组合算法、拆解收益，再用新布局、负载、规模和强对照验证。结论限于通信阶段。
 
-## [五个方向的实验结论与排序](docs/five.md)
+## [最新进展 · 四个候选方向的追加验证](docs/next_round.md)
 
-优先推荐 **[KV 传输的选端与路径联合调度](docs/thesis_kv.md)**，第二选择为 **[环形作业的增量放置与路径分配](docs/thesis_place.md)**。两份论文大纲都列出了两个关联贡献、逐章实验、强对照和失效条件。本轮新增 3,804 条策略记录，另有 288 次在线缓存独立重放和 36 次单路径仿真。使用 `python3 -m tools.check_five` 离线核对，见[背景和文献](docs/five_background.md)与[双机可选验证](docs/endpoints.md)。
+本轮增加 **2,530 条 SimAI 仿真记录**。现阶段建议优先考虑[分离推理 KV 调度](docs/thesis_kv.md)作为毕业设计主线。新方向优先看[固定专家副本下的 MoE 分流](docs/moe_fixed.md)和[同步成本](docs/moe_counts.md)，稳定热点组改善 7.31%，额外付费时可能超出均匀流量的预算。原第二选择作业放置在普通负载下未通过复验。执行 `python3 -m tools.check_followup` 可用提交的摘要复核四组试验。
+
+| 研究问题 | 新增证据 |
+|---|---|
+| A · AllReduce | [竞争流数、过期观测、混合负载，以及 512 端点下的奇偶排序对照](docs/collective_next.md) |
+| C · 训推共网 | [分片借用与大请求反例](docs/shared_next.md) · [训练时间不确定性](docs/gap_prediction.md) · [片数限制和 40 轮训练](docs/shared_cap.md) |
+| D · 作业放置 | [普通混合负载、碎片化与常驻作业损害](docs/placement_next.md) |
+| E · MoE | [副本容量和计算峰值](docs/moe_next.md) · [同副本分流](docs/moe_fixed.md) · [AllGather 开销](docs/moe_counts.md) |
+
+## [上一轮 · 五个方向的实验结论与排序](docs/five.md)
+
+上一轮形成了 **[KV 传输的选端与路径联合调度](docs/thesis_kv.md)** 和 **[环形作业的增量放置与路径分配](docs/thesis_place.md)** 两份论文大纲，列出关联贡献、逐章实验、强对照和失效条件。该轮包含 3,804 条策略记录，另有 288 次在线缓存独立重放和 36 次单路径仿真。使用 `python3 -m tools.check_five` 离线核对，见[背景和文献](docs/five_background.md)与[双机可选验证](docs/endpoints.md)。
 
 | 分支 | 新一轮实验 |
 |---|---|
