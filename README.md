@@ -2,9 +2,21 @@
 
 **本项目旨在完成可复现的硕士毕业设计研究闭环。** 从论文机制出发，构造可审计的工作负载，在 [SimAI](https://github.com/aliyun/SimAI/tree/cef83f9ddd96540e3e9f48934f11335d52d54fce) 中做包级仿真，组合算法、拆解收益，再用新布局、负载、规模和强对照验证。结论限于通信阶段。
 
-**[研究结论与两项贡献](docs/conclusions.md)** 汇总同一批布局上原序、近邻、统一择序和组合方案的绝对耗时，解释各自的收益、局限和适用条件。
+## [五个方向的实验结论与排序](docs/five.md)
 
-## 当前重点 · 异构上联下的 AllReduce
+优先推荐 **[KV 传输的选端与路径联合调度](docs/thesis_kv.md)**，第二选择为 **[环形作业的增量放置与路径分配](docs/thesis_place.md)**。两份论文大纲都列出了两个关联贡献、逐章实验、强对照和失效条件。本轮新增 3,804 条策略记录，另有 288 次在线缓存独立重放和 36 次单路径仿真。使用 `python3 -m tools.check_five` 离线核对，见[背景和文献](docs/five_background.md)与[双机可选验证](docs/endpoints.md)。
+
+| 分支 | 新一轮实验 |
+|---|---|
+| A | [用业务竞争代替物理降速，检查 AllReduce 换位何时失效](docs/pressure.md) |
+| B | [从相同缓存命中到完成事件驱动的在线 KV 调度](docs/live.md) |
+| C | [训推共网下数据路径和反向 ACK 的隔离](docs/protect.md) |
+| D | [固定常驻作业时的机架选择](docs/place.md)与[C++ 调度核心](docs/place_fast.md) |
+| E | [MoE 传输次数受限时的分片和错峰](docs/moebudget.md) |
+
+## 前期研究 · 异构上联下的 AllReduce
+
+[固定降速条件下的两项贡献](docs/conclusions.md)汇总同一批布局上原序、近邻、统一择序和组合方案的绝对耗时。对一般共享网络的适用性以[新对照](docs/pressure.md)为准。
 
 [22 页图文报告（PDF）](reports/layout.pdf) · [可在线阅读的 Markdown](reports/layout.md) · [128 端点逐轮交互页](reports/layout.html) · [固定复验规则](docs/layout_protocol.md)
 
