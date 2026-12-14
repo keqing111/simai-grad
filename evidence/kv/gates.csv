@@ -1,0 +1,11 @@
+scene,shape,vs_split,vs_own,own_vs_split,wins_split,wins_own,gain_pass,side_pass,passes
+base,conversation,7.70717,2.72035,5.12627,6,6,1,1,1
+base,toolagent,4.05339,1.33929,2.75095,6,6,1,1,1
+large,conversation,6.22677,2.01105,4.30223,6,5,1,1,1
+large,toolagent,2.88597,0.19183,2.69932,6,3,0,1,0
+lag,conversation,7.24027,3.17644,4.19716,6,6,1,1,1
+lag,toolagent,4.07972,1.63101,2.48932,6,6,1,1,1
+s4,conversation,7.1469,2.09086,5.16402,6,6,1,1,1
+cost,conversation,3.87035,0.30497,3.57629,6,4,0,1,0
+s4,toolagent,3.18451,0.27103,2.9214,6,4,0,1,0
+cost,toolagent,-56.03924,-48.1901,-5.29667,0,0,0,0,0
