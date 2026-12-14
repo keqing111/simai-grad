@@ -1,0 +1,7 @@
+{
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0",
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12600KF",
+  "cpp_sha": "b835e9b345800d43558a497e2e2fba002ebe2caf9b84dee6f540080bc718bd44",
+  "planner_sha": "7c112d8ed997d71ab8b2c92e127aa4e584641722d3cb0072bf03909bfb6aa677",
+  "holdout_sha": "37ab46f83a60572e4ec14b4db3ad213a69a03917e294fd53320ded05530859ed"
+}
