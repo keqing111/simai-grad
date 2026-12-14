@@ -1,0 +1,12 @@
+case,safe_gain,safe_side,safe_controls,safe_pass,fit_pass
+ordinary,False,True,True,False,False
+scale,False,True,True,False,False
+easy,False,True,True,False,False
+dual,False,True,True,False,False
+dense,False,True,False,False,False
+late,False,True,True,False,False
+slack,False,True,True,False,False
+partial,False,True,True,False,False
+packed,False,True,False,False,True
+fast_slack,False,True,True,False,False
+fast_packed,False,True,False,False,False
