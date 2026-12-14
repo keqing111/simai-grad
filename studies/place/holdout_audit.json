@@ -1,0 +1,12 @@
+{
+  "trials": 128,
+  "qp": 401408,
+  "bytes": 38520487936,
+  "cross_qp": 129024,
+  "backend_sha256": "a036fb3a2c4237c419911e571c9ce63590e8dd76f2608ee03267245581dcb048",
+  "sha256": {
+    "holdout.csv": "37ab46f83a60572e4ec14b4db3ad213a69a03917e294fd53320ded05530859ed",
+    "holdout_means.csv": "05e01c030f72c753223d7911792772905dadaa07776778ac31a4708065978991",
+    "holdout_pairs.csv": "c80f1b9dbecc71457487ac563c721fa531f9587ba4e30893a8a4a5ced1e1d711"
+  }
+}

@@ -15,7 +15,7 @@
 - 主场景 tight 为 16 架、8 常驻、6 新作业，利用率 87.5%。spare 为 4 新作业，full 为 8 新作业，equal 为 tight 且全为 1 MiB，wide 为 tight 且 4 根上联，scale 为 32 架、16 常驻、12 新作业。除 equal 外新旧作业分别各半为 256 KiB 和 1 MiB，分别随机打乱。每场景均用 7311 至 7318 共 8 个配对种子。每种子同时改变排布、作业和仿真随机流，策略间共享。不调参，不挑种子。
 - 复现 [MonkeyTree](https://arxiv.org/pdf/2602.08296) §6.1 的 locality 调度（能容纳时找最小合适余量，否则先装最多空闲卡的架，递归装剩余部分），平局按机架编号，记 compact。复现 §5.4 中 Perfect 路由（color），有向跨架流按源架与目的架组成二分多重图，补齐成最大度 Δ 的正则图，逐次取完美匹配，按颜色序号对脊数取模，超限时折叠。每条逻辑边在 14 轮中沿用同一路径。只复现调度和路径机制，不包含原文在线迁移 ILP、混合并行、原始作业时间线或原文性能数字。
 - degree 先给碎片数低的架，按作业编号取最小两架。size 在 degree 上按大消息优先。guard 在投放前以 color 给常驻作业定路，之后不改。新环有向边优先选共同空闲脊，否则以已有同向占用流的 min(既有字节,新字节) 之和作为该端冲突代价，按两端最大值再按和再按编号选脊。属粗略并发代理，相关单链路公式见[Hyytiä 等式 18](https://esa.hi.is/pub/files/hyytia-peva-2011-author.pdf#page=8)。新作业两两端点与机架均不重叠。fit 按大消息优先，枚举剩余机架对，先减小超出上联数的碎片总数，再按两个方向 guard 的最大代价、总代价和编号选择机架对，并使用 guard 路径。仅用提交时已知消息量和常驻环表，不用完成时间。
-- 运行 compact、size 配 ECMP；compact、degree、size 配 color；compact、degree、size、fit 配 guard。所有方法在相同输入比较；全局 color 允许重新安排常驻路径。fit 与 size+guard 隔离机架配对，size 与 degree 隔离字节感知，guard 与 color 隔离路径策略。重排大消息只影响放置顺序，包级提交顺序固定按作业号。
+- 运行 compact、size 配 ECMP。compact、degree、size 配 color。compact、degree、size、fit 配 guard。所有方法在相同输入比较。全局 color 允许重新安排常驻路径。fit 与 size+guard 隔离机架配对，size 与 degree 隔离字节感知，guard 与 color 隔离路径策略。重排大消息只影响放置顺序，包级提交顺序固定按作业号。
 
 ## 否证与公开范围
 

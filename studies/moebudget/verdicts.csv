@@ -1,0 +1,15 @@
+suite,case,question,primary_ok,controls_ok,passed
+primary,focus,splitting,False,False,False
+primary,healthy,splitting,False,False,False
+primary,broad,splitting,False,False,False
+primary,ordinary,splitting,False,True,False
+primary,small,splitting,False,False,False
+primary,volume,splitting,False,False,False
+paced,focus,pacing,False,True,False
+paced,healthy,pacing,False,True,False
+paced,broad,pacing,False,False,False
+paced,ordinary,pacing,False,True,False
+paced,small,pacing,False,True,False
+paced,volume,pacing,True,False,False
+scale,large,splitting,False,False,False
+scale,large,pacing,False,False,False
